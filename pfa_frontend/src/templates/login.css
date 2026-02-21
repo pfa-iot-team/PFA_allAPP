@@ -1,0 +1,86 @@
+/* login.css */
+
+:root {
+  --bg: #ffffff;
+  --card: #ffffff;
+  --text: #030213;
+  --muted: #717182;
+  --border: rgba(0, 0, 0, 0.1);
+  --primary: #030213;
+  --primary-text: #ffffff;
+  --input-bg: #f3f3f5;
+  --radius: 10px;
+}
+
+/* Dark mode support */
+.dark {
+  --bg: #0f0f10;
+  --card: #0f0f10;
+  --text: #ffffff;
+  --muted: #a1a1aa;
+  --border: #27272a;
+  --primary: #ffffff;
+  --primary-text: #030213;
+  --input-bg: #1c1c1f;
+}
+
+.login-page {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg);
+  color: var(--text);
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+.login-card {
+  width: 100%;
+  max-width: 400px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 24px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.08);
+}
+
+.login-card h2 {
+  margin-bottom: 20px;
+  font-size: 20px;
+  font-weight: 500;
+}
+
+.login-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.login-input {
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--input-bg);
+  font-size: 14px;
+  outline: none;
+}
+
+.login-input:focus {
+  border-color: var(--primary);
+}
+
+.login-button {
+  margin-top: 8px;
+  padding: 10px;
+  border-radius: 8px;
+  border: none;
+  background: var(--primary);
+  color: var(--primary-text);
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.login-button:hover {
+  opacity: 0.9;
+}

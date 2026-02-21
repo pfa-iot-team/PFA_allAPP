@@ -1,6 +1,7 @@
 import React,{useState} from "react";
 import axios from "axios";
-import { useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom"; 
+import "../templates/register.css";
 const Register=()=>{
     const [name,setName]=useState("");
     const [email,setEmail]=useState("");
@@ -20,24 +21,55 @@ const Register=()=>{
             alert("Registration failed");
         }
     }
-    return(
-        <div style={{maxWidth:"400px",margin:"100px auto"}}>
-            <h2>Register</h2>
-            <form onSubmit={handleSubmit}>
-                <input type="text" placeholder="Full name" value={name} onChange={(e)=>setName(e.target.value)} required/>
-                <input type="email" placeholder="EMAIL" value={email} onChange={(e)=>setEmail(e.target.value)} required/>
-                <input type="password" placeholder="PASSWORD" value={password} onChange={(e)=>setPassword(e.target.value)} required/>
-                <button type="submit">Register</button>
-            </form>
-            <p>Already have an account ?{" "}
-                <span
-                    style={{ color: "blue", cursor: "pointer" }}
-                    onClick={() => navigate("/login")}
-                    >
-                    Login
-                </span>
-            </p>
-        </div>
-    );
+    return (
+    <div className="register-page">
+      <div className="register-card">
+        <h2>Register</h2>
+
+        <form className="register-form" onSubmit={handleSubmit}>
+          <input
+            className="register-input"
+            type="text"
+            placeholder="Full name"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            required
+          />
+
+          <input
+            className="register-input"
+            type="email"
+            placeholder="Email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            required
+          />
+
+          <input
+            className="register-input"
+            type="password"
+            placeholder="Password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            required
+          />
+
+          <button className="register-button" type="submit">
+            Register
+          </button>
+        </form>
+
+        <p className="register-footer">
+          Already have an account?{" "}
+          <span
+            className="register-link"
+            onClick={() => navigate("/login")}
+          >
+            Login
+          </span>
+        </p>
+      </div>
+    </div>
+  );
 };
 export default Register;

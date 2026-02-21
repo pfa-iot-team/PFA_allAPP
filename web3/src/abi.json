@@ -1,0 +1,14 @@
+const abi = [
+  {
+    "name": "getValue",
+    "type": "function",
+    "inputs": [],
+    "outputs": [{ "type": "uint256" }]
+  },
+  {
+    "name": "setValue",
+    "type": "function",
+    "inputs": [{ "type": "uint256", "name": "_value" }],
+    "outputs": []
+  }
+];
