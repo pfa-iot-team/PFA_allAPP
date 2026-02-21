@@ -24,7 +24,9 @@ contract SensorDataV1 is Initializable, OwnableUpgradeable, UUPSUpgradeable {
     mapping(bytes32 => Reading) internal readings;
 
     /// @custom:oz-upgrades-unsafe-allow constructor
-    constructor() initializer {}
+    constructor() {
+        _disableInitializers();
+    }
 
     function initialize(address initialOwner) public initializer {
         __Ownable_init(initialOwner);
@@ -39,15 +41,17 @@ contract SensorDataV1 is Initializable, OwnableUpgradeable, UUPSUpgradeable {
         int256 lat,
         int256 lng
     ) public onlyOwner {
+
         bytes32 key = keccak256(abi.encodePacked(lotId));
-        readings[key] = Reading(
-            lotId,
-            temperature,
-            humidity,
-            light,
-            GPS(lat, lng),
-            block.timestamp
-        );
+
+        readings[key] = Reading({
+            lotId: lotId,
+            temperature: temperature,
+            humidity: humidity,
+            light: light,
+            gps: GPS(lat, lng),
+            createdAt: block.timestamp
+        });
     }
 
     function getReading(string memory lotId)
@@ -62,7 +66,9 @@ contract SensorDataV1 is Initializable, OwnableUpgradeable, UUPSUpgradeable {
             uint256
         )
     {
-        Reading memory r = readings[keccak256(abi.encodePacked(lotId))];
+        bytes32 key = keccak256(abi.encodePacked(lotId));
+        Reading memory r = readings[key];
+
         return (
             r.temperature,
             r.humidity,
