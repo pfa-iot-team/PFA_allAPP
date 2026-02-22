@@ -9,10 +9,10 @@ client.on("connect", () => {
   console.log("✅ Connected to MQTT broker");
 
   const testData = {
-    lotId: 1,
+    lotId: 2,
     product: "69791dd78e45f3dad37e8c26", // real ObjectId from Products collection
     value: {
-      temperature: 300,
+      temperature: 350,
       humidity: 50,
       light: 1500,
       gps: { lat: 12.345, lng: 67.890 }

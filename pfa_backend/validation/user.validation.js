@@ -1,25 +1,54 @@
-import {body,validationResult}from "express-validator";
-export const createUserValidation=[
-    body("name")
+import { body } from "express-validator";
+
+/* ================= CREATE USER VALIDATION ================= */
+export const createUserValidation = [
+  body("name")
     .notEmpty()
     .withMessage("Name is required"),
-    body("email")
+  body("email")
     .notEmpty()
-    .withMessage("Email is required"),
-    body("password")
+    .withMessage("Email is required")
+    .isEmail()
+    .withMessage("Email must be valid"),
+  body("password")
     .notEmpty()
-    .withMessage("Password must be a validate date"),
-    body("role")
+    .withMessage("Password is required")
+    .isLength({ min: 6 })
+    .withMessage("Password must be at least 6 characters"),
+  body("role")
     .notEmpty()
-    .withMessage("Role must be a validate date"),
-    body("walletAddress")
+    .withMessage("Role is required")
+    .isIn(["ADMIN", "TRANSPORTER", "PHARMACY"])
+    .withMessage("Role must be ADMIN, TRANSPORTER, or PHARMACY"),
+  body("walletAddress")
+    .optional()
     .notEmpty()
-    .withMessage("Wallet Address must be a validate date")
+    .withMessage("Wallet Address cannot be empty")
 ];
-export const updateUserValidation=[
-    body("name").optional().notEmpty(),
-    body("email").optional().notEmpty(),
-    body("password").optional().notEmpty(),
-    body("role").optional().notEmpty(),
-    body("walletAddress").optional().isISO8601()
+
+/* ================= UPDATE USER VALIDATION ================= */
+export const updateUserValidation = [
+  body("name").optional().notEmpty().withMessage("Name cannot be empty"),
+  body("email")
+    .optional()
+    .notEmpty()
+    .withMessage("Email cannot be empty")
+    .isEmail()
+    .withMessage("Email must be valid"),
+  body("password")
+    .optional()
+    .notEmpty()
+    .withMessage("Password cannot be empty")
+    .isLength({ min: 6 })
+    .withMessage("Password must be at least 6 characters"),
+  body("role")
+    .optional()
+    .notEmpty()
+    .withMessage("Role cannot be empty")
+    .isIn(["ADMIN", "TRANSPORTER", "PHARMACY"])
+    .withMessage("Role must be ADMIN, TRANSPORTER, or PHARMACY"),
+  body("walletAddress")
+    .optional()
+    .notEmpty()
+    .withMessage("Wallet Address cannot be empty")
 ];
