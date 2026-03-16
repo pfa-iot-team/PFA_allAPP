@@ -1,0 +1,215 @@
+/* Dashboard global */
+.dashboard {
+  display: flex;
+  height: 100vh;
+  font-family: Arial, sans-serif;
+  background-color: #f4f6f8;
+  overflow: hidden;
+}
+
+/* LEFT PANEL: Commandes */
+.command-list {
+  width: 25%;
+  background-color: #ffffff;
+  padding: 20px;
+  overflow-y: auto;
+  border-right: 1px solid #ddd;
+}
+
+.command-list h2 {
+  margin-bottom: 15px;
+  font-size: 18px;
+  font-weight: bold;
+}
+
+.command-item {
+  padding: 10px;
+  margin-bottom: 10px;
+  border-radius: 6px;
+  cursor: pointer;
+  border: 1px solid #eee;
+  transition: background-color 0.2s, box-shadow 0.2s;
+}
+
+.command-item:hover {
+  background-color: #f0f4f8;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.05);
+}
+
+.command-item.active {
+  background-color: #dbeafe; /* bleu clair */
+  border-color: #3b82f6; /* bleu */
+}
+
+.status {
+  display: inline-block;
+  padding: 2px 8px;
+  font-size: 12px;
+  font-weight: bold;
+  border-radius: 12px;
+  margin-top: 5px;
+  color: white;
+}
+
+.status.normale {
+  background-color: #3b82f6;
+}
+
+.status.anomalie {
+  background-color: #ef4444;
+}
+
+.status.livre {
+  background-color: #10b981;
+}
+
+/* CENTER PANEL: Carte + détails */
+.command-details {
+  width: 50%;
+  padding: 20px;
+  overflow-y: auto;
+}
+
+.command-details h2 {
+  font-size: 20px;
+  font-weight: bold;
+  margin-bottom: 10px;
+}
+
+.map-container {
+  height: 300px;
+  width: 100%;
+  margin: 15px 0;
+  border-radius: 8px;
+  overflow: hidden;
+  border: 1px solid #ccc;
+  background-color: #e5e7eb; /* fallback color */
+}
+
+/* Lots de médicaments */
+.lots-container {
+  margin-top: 15px;
+}
+
+.lots-container .lot-card {
+  padding: 10px;
+  margin-bottom: 10px;
+  background-color: #f9fafb;
+  border: 1px solid #ddd;
+  border-radius: 6px;
+}
+
+/* Graphiques capteurs */
+.environment-monitoring {
+  margin-top: 20px;
+}
+
+.charts-cards {
+  display: flex;
+  gap: 10px;
+}
+
+.sensor-card {
+  flex: 1;
+  background-color: #f9fafb;
+  padding: 10px;
+  border-radius: 6px;
+  border: 1px solid #ddd;
+}
+
+.sensor-card h3 {
+  font-size: 14px;
+  font-weight: bold;
+  margin-bottom: 5px;
+}
+
+.live-value {
+  margin-top: 5px;
+  font-size: 12px;
+}
+
+.live-value .optimal {
+  display: block;
+  color: #6b7280; /* gris clair */
+  font-size: 11px;
+}
+
+/* RIGHT PANEL: Chat */
+.chat-panel {
+  width: 25%;
+  background-color: #ffffff;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  border-left: 1px solid #ddd;
+  overflow-y: auto;
+}
+
+.chat-panel h2 {
+  font-size: 18px;
+  font-weight: bold;
+  margin-bottom: 10px;
+}
+
+.chat-messages {
+  flex: 1;
+  overflow-y: auto;
+  margin-bottom: 10px;
+}
+
+.chat-message {
+  padding: 8px 12px;
+  border-radius: 12px;
+  margin-bottom: 8px;
+  max-width: 80%;
+}
+
+.chat-message.admin {
+  background-color: #d1fae5; /* vert clair */
+  align-self: flex-start;
+}
+
+.chat-message.transporter {
+  background-color: #bfdbfe; /* bleu clair */
+  align-self: flex-end;
+}
+
+.chat-input {
+  display: flex;
+  gap: 5px;
+}
+
+.chat-input input {
+  flex: 1;
+  padding: 8px 10px;
+  border: 1px solid #ccc;
+  border-radius: 6px;
+}
+
+.chat-input button {
+  padding: 8px 15px;
+  border: none;
+  border-radius: 6px;
+  background-color: #3b82f6;
+  color: white;
+  cursor: pointer;
+  transition: background-color 0.2s;
+}
+
+.chat-input button:hover {
+  background-color: #2563eb;
+}
+
+/* Scrollbars personnalisés (optionnel) */
+.command-list::-webkit-scrollbar,
+.command-details::-webkit-scrollbar,
+.chat-panel::-webkit-scrollbar {
+  width: 6px;
+}
+
+.command-list::-webkit-scrollbar-thumb,
+.command-details::-webkit-scrollbar-thumb,
+.chat-panel::-webkit-scrollbar-thumb {
+  background-color: #cbd5e1;
+  border-radius: 3px;
+}

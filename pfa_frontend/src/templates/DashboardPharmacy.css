@@ -1,0 +1,111 @@
+/* GLOBAL DASHBOARD */
+.dashboard {
+  display: grid;
+  grid-template-rows: 70px 1fr; /* Top navbar + content */
+  grid-template-columns: 350px 1fr; /* Left panel + center panel */
+  height: 100vh;
+  background: #f5f7fb;
+  font-family: "Segoe UI", Arial, sans-serif;
+  overflow: hidden;
+}
+
+
+
+/* LEFT PANEL */
+.left-panel {
+  background: #1e3a8a;
+  color: #ffffff;
+  border-right: 1px solid #e5e7eb;
+  padding: 20px;
+  overflow-y: auto;
+  min-width: 350px;
+}
+
+/* COMMAND LIST */
+.command-list-scroll {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.order-card {
+  background: #2563eb;
+  padding: 15px;
+  border-radius: 12px;
+  cursor: pointer;
+  transition: 0.2s;
+  color: #fff;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.order-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+}
+.order-card.active {
+  background: #60a5fa; /* light blue for selected command */
+}
+
+/* STATUS BADGES: more significant colors */
+.status {
+  padding: 6px 12px;
+  border-radius: 20px;
+  font-weight: bold;
+  font-size: 13px;
+  text-transform: uppercase;
+}
+.status.normale { background: #3b82f6; color: #fff; }
+.status.anomalie { background: #ef4444; color: #fff; }
+.status.received { background: #10b981; color: #fff; }
+
+/* CENTER PANEL */
+.center-panel {
+  padding: 25px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  background: #ffffff;
+  width: 100%;
+}
+
+/* MAP */
+.map-container {
+  height: 420px;
+  width: 100%;
+  background: white;
+  border-radius: 12px;
+  padding: 10px;
+}
+.leaflet-map {
+  height: 100%;
+  width: 100%;
+  border-radius: 10px;
+}
+
+/* SENSOR CARDS */
+.environment-monitoring {
+  margin-top: 20px;
+}
+.charts-cards {
+  display: flex;
+  gap: 20px;
+}
+.sensor-card {
+  background: #f3f4f6;
+  border-radius: 12px;
+  padding: 10px;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  height: 300px;
+}
+.sensor-card h3 {
+  margin-bottom: 10px;
+}
+.live-value {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  color: #555;
+}

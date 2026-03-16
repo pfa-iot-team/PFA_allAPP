@@ -12,6 +12,7 @@ import sensorDataRoutes from "./routes/sensordata.routes.js";
 import seuilRoutes from "./routes/seuil.routes.js";
 import authRoutes from "./routes/auth.routes.js";
 import dashboardRoutes from "./routes/dashboardRoutes.js";
+import commandsRouter from './routes/commands.js';
 dotenv.config();
 
 const app = express();
@@ -44,6 +45,8 @@ app.use("/api/sensorDatas", sensorDataRoutes);
 app.use("/api/seuils", seuilRoutes);
 app.use("/api/auth",authRoutes);
 app.use("/dashboard",dashboardRoutes);
+app.use("/api/commands", commandsRouter);
+
 app.get("/", (req, res) => {
   res.send("Backend is Running");
 });

@@ -1,0 +1,58 @@
+.products-page{
+  padding:20px;
+}
+
+.tabs{
+  display:flex;
+  gap:10px;
+  margin-bottom:20px;
+}
+
+.tabs button{
+  padding:10px 20px;
+  border:none;
+  border-radius:6px;
+  cursor:pointer;
+  background:#f0f0f0;
+}
+
+.tabs button.active{
+  background:#0f9d58;
+  color:white;
+}
+
+/* Product cards */
+
+.products-list{
+  display:flex;
+  flex-wrap:wrap;
+  gap:20px;
+}
+
+.product-card{
+  background:white;
+  border-radius:10px;
+  padding:15px;
+  width:300px;
+  box-shadow:0 2px 6px rgba(0,0,0,0.08);
+  border:1px solid #ddd;
+}
+
+/* Delivery table */
+
+.deliveries-list table{
+  width:100%;
+  border-collapse:collapse;
+}
+
+.deliveries-list th,
+.deliveries-list td{
+  border:1px solid #ddd;
+  padding:8px;
+  text-align:left;
+}
+
+.deliveries-list th{
+  background:#0f9d58;
+  color:white;
+}
