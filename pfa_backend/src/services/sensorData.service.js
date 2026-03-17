@@ -17,3 +17,6 @@ export const updateSensorData=(id,data)=>{
 export const deleteSensorData=(id)=>{
     return SensorData.findByIdAndDelete(id);
 };
+export const getSensorDataByLotId = async (lotId) => {
+  return await SensorData.find({ lotId }).sort({ createdAt: 1 });
+};

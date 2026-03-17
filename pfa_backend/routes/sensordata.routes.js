@@ -2,13 +2,15 @@ import express from "express";
 import authMiddleware from "../middlewares/auth.middleware.js";
 import authorizeRoles from "../middlewares/role.middleware.js";
 import validate from "../middlewares/validate.middleware.js";
+// import { getSensorDataByLotId } from "../src/controllers/sensorData.controller.js";
 
 import {
   createSensorData,
   getSensorDatas,
   getSensorData,
   updateSensorDataController,
-  deleteSensorDataController
+  deleteSensorDataController,
+  getSensorDataByLotId
 } from "../src/controllers/sensorData.controller.js";
 
 import {
@@ -37,7 +39,8 @@ router.get(
   authorizeRoles("ADMIN", "TRANSPORTER", "PHARMACY"),
   getSensorDatas
 );
-
+// router.get("/lot/:lotId", getSensorDataByLotId);
+router.get('/lot/:lotId',getSensorDataByLotId);
 /* ================= GET ONE ================= */
 router.get(
   "/:id",

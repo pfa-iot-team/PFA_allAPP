@@ -1,4 +1,5 @@
 import * as sensorDataService from "../services/sensorData.service.js";
+import SensorData from "../models/SensorData.js";
 export const createSensorData=async(req,res)=>{
     const sensorData =await sensorDataService.createSensorData(req.body);
     res.status(201).json(sensorData)
@@ -20,12 +21,12 @@ export const getSensorDatas = async (req, res) => {
         } else if (userRole === "TRANSPORTER") {
 
             // Transporter sees only transporter data
-            sensorDatas = await sensorDataService.getSensorDatasByRole("transporter");
+            sensorDatas = await sensorDataService.getSensorDatasByRole("TRANSPORTER");
 
         } else if (userRole === "PHARMACY") {
 
             // Pharmacy sees only pharmacy data
-            sensorDatas = await sensorDataService.getSensorDatasByRole("pharmacy");
+            sensorDatas = await sensorDataService.getSensorDatasByRole("PHARMACY");
 
         } else {
             return res.status(403).json({ message: "Access denied" });
@@ -63,4 +64,32 @@ export const deleteSensorDataController=async(req,res)=>{
     }catch(err){
         res.status(500).json({message:err.message});
     }
+};
+// export const getSensorDataByLotId = async (lotId) => {
+
+//   const data = await SensorData
+//     .find({ lotId })
+//     .sort({ timestamp: 1 });
+
+//   return data;
+export const getSensorDataByLotId = async (req, res) => {
+  try {
+    const { lotId } = req.params;
+
+    console.log("lotId received:", lotId);
+
+    const data = await SensorData.find({ lotId });
+
+    console.log("data found:", data);
+
+    // Always return array (even empty)
+    return res.status(200).json(data);
+
+  } catch (error) {
+    console.error("ERROR in getSensorDataByLotId:", error);
+    return res.status(500).json({
+      message: "Server error",
+      error: error.message,
+    });
+  }
 };

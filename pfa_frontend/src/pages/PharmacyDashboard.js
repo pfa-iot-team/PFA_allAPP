@@ -1,10 +1,14 @@
-import React, { useEffect, useState } from "react";
+// src/pages/PharmacyDashboard.js
+import React, { useEffect, useState, useMemo, useRef } from "react";
 import "../templates/DashboardPharmacy.css";
-import { MapContainer, TileLayer, Marker, Popup } from "react-leaflet";
+import { MapContainer, TileLayer, Marker, Popup, Polyline, useMap } from "react-leaflet";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
-import { io } from "socket.io-client";
 import { Line } from "react-chartjs-2";
+import { io } from "socket.io-client";
+import { getSensorData } from "../services/api.js";
+import mockCommands from "./FakeCommands.js";
+
 import {
   Chart as ChartJS,
   LineElement,
@@ -15,7 +19,6 @@ import {
 
 ChartJS.register(LineElement, CategoryScale, LinearScale, PointElement);
 
-// Fix Leaflet marker icons
 delete L.Icon.Default.prototype._getIconUrl;
 L.Icon.Default.mergeOptions({
   iconRetinaUrl: require("leaflet/dist/images/marker-icon-2x.png"),
@@ -23,64 +26,101 @@ L.Icon.Default.mergeOptions({
   shadowUrl: require("leaflet/dist/images/marker-shadow.png"),
 });
 
-// Socket.IO
-const socket = io("http://localhost:5000");
+const PinIcon = new L.DivIcon({
+  html: "📍",
+  className: "custom-pin",
+  iconSize: [30, 30],
+  iconAnchor: [15, 30],
+});
+
+function RecenterMap({ lat, lng }) {
+  const map = useMap();
+  useEffect(() => {
+    if (lat != null && lng != null) {
+      map.setView([lat, lng]);
+    }
+  }, [lat, lng, map]);
+  return null;
+}
 
 export default function PharmacyDashboard() {
-  const [commands, setCommands] = useState([]);
-  const [selectedCommand, setSelectedCommand] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const defaultPosition = useMemo(() => [36.8065, 10.1815], []);
+  const [commands] = useState(mockCommands);
+  const [selectedCommand, setSelectedCommand] = useState(mockCommands[0]);
+  const [sensorData, setSensorData] = useState([]);
+  const [chatMessages, setChatMessages] = useState([
+    { sender: "admin", message: "Bonjour, votre prochaine livraison est prête." },
+  ]);
 
-  const defaultPosition = [36.8065, 10.1815]; // Tunis
+  // Persistent socket ref
+  const socketRef = useRef(null);
 
-  // Fetch commands
+  // Fetch initial sensor data and setup socket
   useEffect(() => {
-    fetch("http://localhost:5000/api/commands")
-      .then((res) => res.json())
-      .then((data) => {
-        setCommands(data);
-        setSelectedCommand(data[0] || null);
-      })
-      .catch(console.error)
-      .finally(() => setLoading(false));
-  }, []);
+    if (!selectedCommand?.lotId) return;
 
-  // Real-time sensor updates
-  useEffect(() => {
-    socket.on("sensorData", (newData) => {
-      setCommands((prev) => {
-        const index = prev.findIndex((c) => c._id === newData.lotId);
-        if (index >= 0) {
-          const updated = [...prev];
-          updated[index] = { ...updated[index], ...newData };
-          return updated;
-        }
-        return [...prev, newData];
-      });
+    // Fetch initial data
+    const fetchData = async () => {
+      try {
+        const res = await getSensorData(selectedCommand.lotId);
+        const data = Array.isArray(res.data) ? res.data : [];
+        const filtered = data.filter(
+          d => d.value?.gps && !isNaN(d.value.gps.lat) && !isNaN(d.value.gps.lng)
+        );
+        setSensorData(filtered);
+      } catch (err) {
+        console.error("Failed to fetch sensor data:", err);
+        setSensorData([]);
+      }
+    };
+    fetchData();
 
-      setSelectedCommand((prev) =>
-        prev?._id === newData.lotId
-          ? {
-              ...prev,
-              ...newData,
-              temperature: [...(prev.temperature || []), newData.value.temperature].slice(-20),
-              humidity: [...(prev.humidity || []), newData.value.humidity].slice(-20),
-              light: [...(prev.light || []), newData.value.light].slice(-20),
-              lat: newData.value.gps.lat,
-              lng: newData.value.gps.lng,
-            }
-          : prev
-      );
+    // Setup socket once
+    if (!socketRef.current) {
+      socketRef.current = io("http://localhost:5000"); // your backend URL
+    }
+    const socket = socketRef.current;
+
+    socket.emit("joinCommandRoom", selectedCommand.lotId);
+
+    socket.on("sensorUpdate", (newData) => {
+      if (newData.lotId === selectedCommand.lotId && newData.value?.gps) {
+        setSensorData(prev => [...prev, newData]);
+      }
     });
 
-    return () => socket.off("sensorData");
-  }, []);
+    socket.on("chatMessage", (msg) => {
+      if (msg.lotId === selectedCommand.lotId) {
+        setChatMessages(prev => [...prev, msg]);
+      }
+    });
 
-  const getSensorData = (sensor) => selectedCommand?.[sensor] || [];
-  const getLastValue = (sensor) => getSensorData(sensor).slice(-1)[0] ?? "No data";
+    return () => {
+      socket.emit("leaveCommandRoom", selectedCommand.lotId);
+      // Do not disconnect socket here — keep it alive for next command
+    };
+  }, [selectedCommand]);
 
-  if (loading) return <p>Loading dashboard...</p>;
-  if (!commands.length) return <p>No commands available</p>;
+  const handleSendMessage = (e) => {
+    e.preventDefault();
+    const input = e.target.elements.message;
+    if (input.value.trim()) {
+      socketRef.current.emit("sendChatMessage", {
+        lotId: selectedCommand.lotId,
+        sender: "pharmacy",
+        message: input.value,
+      });
+      setChatMessages(prev => [...prev, { sender: "pharmacy", message: input.value }]);
+      input.value = "";
+    }
+  };
+
+  const positions = sensorData.map(d => [Number(d.value.gps.lat), Number(d.value.gps.lng)]);
+  const currentPosition = positions.length > 0 ? positions[positions.length - 1] : defaultPosition;
+
+  const temperature = sensorData.map(d => Number(d.value?.temperature) || 0);
+  const humidity = sensorData.map(d => Number(d.value?.humidity) || 0);
+  const light = sensorData.map(d => Number(d.value?.light) || 0);
 
   return (
     <div className="dashboard">
@@ -88,16 +128,14 @@ export default function PharmacyDashboard() {
       <div className="left-panel">
         <h2>Commandes</h2>
         <div className="command-list-scroll">
-          {commands.map((cmd) => (
+          {commands.map(cmd => (
             <div
               key={cmd._id}
-              className={`order-card ${cmd.status.replace(" ", "-")} ${
-                selectedCommand?._id === cmd._id ? "active" : ""
-              }`}
+              className={`order-card ${cmd.status.replace(" ", "-")} ${selectedCommand?._id === cmd._id ? "active" : ""}`}
               onClick={() => setSelectedCommand(cmd)}
             >
-              <h3>{cmd._id}</h3>
-              <p>{cmd.product || "Produit Pharmaceutique"}</p>
+              <h3>{cmd.product}:</h3>
+              <p><small>{cmd.pharmacy}</small></p>
               <span className={`status ${cmd.status.replace(" ", "-")}`}>{cmd.status}</span>
             </div>
           ))}
@@ -109,73 +147,46 @@ export default function PharmacyDashboard() {
         {selectedCommand && (
           <>
             <h2>Commande #{selectedCommand._id}</h2>
-            <p>
-              <strong>Produit:</strong> {selectedCommand.product || "N/A"}
-            </p>
-            <p>
-              <strong>Status:</strong>{" "}
-              <span className={`status ${selectedCommand.status.replace(" ", "-")}`}>
-                {selectedCommand.status}
-              </span>
-            </p>
-            <p>
-              <strong>Transporteur:</strong> {selectedCommand.transporterName || "Unknown"}
-            </p>
+            <p><strong>Produit:</strong> {selectedCommand.product}</p>
+            <p><strong>Status:</strong> <span className={`status ${selectedCommand.status.replace(" ", "-")}`}>{selectedCommand.status}</span></p>
+            <p><strong>Transporteur:</strong> {selectedCommand.transporter}</p>
+            <p><strong>Véhicule:</strong> {selectedCommand.vehicle}</p>
+            <p><strong>Nombre d'ordres:</strong> {selectedCommand.orders}</p>
 
-            {/* MAP */}
             <div className="map-container">
-              <MapContainer
-                center={[
-                  selectedCommand.lat || defaultPosition[0],
-                  selectedCommand.lng || defaultPosition[1],
-                ]}
-                zoom={12}
-                className="leaflet-map"
-              >
+              <MapContainer center={currentPosition} zoom={12} style={{ height: "400px", width: "100%" }}>
                 <TileLayer
                   attribution="© OpenStreetMap contributors"
                   url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
                 />
-                {selectedCommand.lat && selectedCommand.lng && (
-                  <Marker position={[selectedCommand.lat, selectedCommand.lng]}>
-                    <Popup>Transporter Location</Popup>
+                {positions.length > 0 && (
+                  <Marker position={currentPosition} icon={PinIcon}>
+                    <Popup>Position actuelle</Popup>
                   </Marker>
                 )}
+                {positions.length > 1 && <Polyline positions={positions} color="blue" />}
+                <RecenterMap lat={currentPosition[0]} lng={currentPosition[1]} />
               </MapContainer>
             </div>
 
-            {/* SENSOR CARDS */}
             <div className="environment-monitoring">
               <h2>Surveillance Environnementale</h2>
               <div className="charts-cards">
-                {["temperature", "humidity", "light"].map((sensor) => {
-                  const data = getSensorData(sensor);
-                  const lastValue = getLastValue(sensor);
-                  const colorMap = { temperature: "red", humidity: "blue", light: "orange" };
-                  const unitMap = { temperature: "°C", humidity: "%", light: "lux" };
-                  const optimalMap = { temperature: "2-8°C", humidity: "45-75%", light: "Max: 200 lux" };
+                {["temperature","humidity","light"].map(sensor => {
+                  const data = sensor === "temperature" ? temperature : sensor === "humidity" ? humidity : light;
+                  const lastValue = data.slice(-1)[0] ?? "No data";
+                  const colorMap = { temperature: "red", humidity: "blue", light: "green" };
                   const labelMap = { temperature: "Température", humidity: "Humidité", light: "Luminosité" };
+                  const unitMap = { temperature: "°C", humidity: "%", light: "lux" };
 
                   return (
                     <div key={sensor} className={`sensor-card ${sensor}`}>
                       <h3>{labelMap[sensor]}</h3>
                       <Line
-                        data={{
-                          labels: data.map((_, i) => i + 1),
-                          datasets: [{ data, borderColor: colorMap[sensor], fill: false, tension: 0.3 }],
-                        }}
-                        options={{
-                          responsive: true,
-                          plugins: { legend: { display: false } },
-                          scales: { x: { display: false }, y: { display: true } },
-                        }}
+                        data={{ labels: data.map((_,i)=>i+1), datasets:[{data,borderColor: colorMap[sensor],fill:false,tension:0.3}] }}
+                        options={{ responsive:true, plugins:{legend:{display:false}} }}
                       />
-                      <div className="live-value">
-                        <span className="value">
-                          {lastValue} {unitMap[sensor]}
-                        </span>
-                        <span className="optimal">Plage optimale: {optimalMap[sensor]}</span>
-                      </div>
+                      <div className="live-value">Dernière valeur: {lastValue} {unitMap[sensor]}</div>
                     </div>
                   );
                 })}
@@ -183,6 +194,20 @@ export default function PharmacyDashboard() {
             </div>
           </>
         )}
+      </div>
+
+      {/* RIGHT PANEL */}
+      <div className="chat-panel">
+        <h2>Chat Admin</h2>
+        <div className="chat-messages">
+          {chatMessages.map((msg, idx) => (
+            <div key={idx} className={`chat-message ${msg.sender}`}>{msg.message}</div>
+          ))}
+        </div>
+        <form className="chat-input" onSubmit={handleSendMessage}>
+          <input name="message" placeholder="Écrire un message..." />
+          <button type="submit">Envoyer</button>
+        </form>
       </div>
     </div>
   );
