@@ -1,27 +1,25 @@
-/* login.css */
-
 :root {
-  --bg: #ffffff;
-  --card: #ffffff;
-  --text: #030213;
-  --muted: #717182;
-  --border: rgba(0, 0, 0, 0.1);
-  --primary: #030213;
+  --bg: #e0f0ff;           /* light blue background */
+  --card: #ffffff;          /* white card */
+  --text: #0a1f3b;          /* dark blue text */
+  --muted: #5a6b8c;
+  --border: rgba(10, 31, 59, 0.2);
+  --primary: #0077cc;       /* pharma blue */
   --primary-text: #ffffff;
-  --input-bg: #f3f3f5;
-  --radius: 10px;
+  --input-bg: #f3f8ff;
+  --radius: 12px;
 }
 
 /* Dark mode support */
 .dark {
-  --bg: #0f0f10;
-  --card: #0f0f10;
-  --text: #ffffff;
-  --muted: #a1a1aa;
-  --border: #27272a;
-  --primary: #ffffff;
-  --primary-text: #030213;
-  --input-bg: #1c1c1f;
+  --bg: #0a1f3b;
+  --card: #142f4c;
+  --text: #e0f0ff;
+  --muted: #a0b8d8;
+  --border: rgba(255, 255, 255, 0.1);
+  --primary: #00aaff;
+  --primary-text: #ffffff;
+  --input-bg: #1c2f4d;
 }
 
 .login-page {
@@ -29,58 +27,119 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background: var(--bg);
+  background: linear-gradient(135deg, #0077cc, #00aaff);
   color: var(--text);
-  font-family: system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+  overflow: hidden;
+  position: relative;
+}
+
+/* Optional: floating circles in background */
+.login-page::before,
+.login-page::after {
+  content: "";
+  position: absolute;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.05);
+  width: 300px;
+  height: 300px;
+  top: -50px;
+  left: -50px;
+  z-index: 0;
+  animation: float 6s ease-in-out infinite alternate;
+}
+.login-page::after {
+  width: 200px;
+  height: 200px;
+  bottom: -50px;
+  right: -30px;
+  animation-duration: 8s;
+}
+
+@keyframes float {
+  0% { transform: translateY(0) translateX(0); }
+  100% { transform: translateY(20px) translateX(10px); }
 }
 
 .login-card {
+  position: relative;
+  z-index: 1;
   width: 100%;
   max-width: 400px;
   background: var(--card);
-  border: 1px solid var(--border);
   border-radius: var(--radius);
-  padding: 24px;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.08);
+  padding: 30px 24px;
+  box-shadow: 0 12px 25px rgba(0,0,0,0.12);
+  border: 1px solid var(--border);
+  transition: transform 0.3s ease, box-shadow 0.3s ease;
+}
+
+.login-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 15px 30px rgba(0,0,0,0.2);
 }
 
 .login-card h2 {
-  margin-bottom: 20px;
-  font-size: 20px;
-  font-weight: 500;
+  margin-bottom: 24px;
+  font-size: 24px;
+  font-weight: 600;
+  text-align: center;
+  color: var(--primary);
 }
 
 .login-form {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 16px;
 }
 
 .login-input {
-  padding: 10px 12px;
-  border-radius: 8px;
+  padding: 12px 14px;
+  border-radius: 10px;
   border: 1px solid var(--border);
   background: var(--input-bg);
-  font-size: 14px;
+  font-size: 15px;
   outline: none;
+  transition: border 0.3s, box-shadow 0.3s;
 }
 
 .login-input:focus {
   border-color: var(--primary);
+  box-shadow: 0 0 8px rgba(0, 119, 204, 0.3);
 }
 
 .login-button {
-  margin-top: 8px;
-  padding: 10px;
-  border-radius: 8px;
+  margin-top: 12px;
+  padding: 12px;
+  border-radius: 10px;
   border: none;
   background: var(--primary);
   color: var(--primary-text);
-  font-size: 14px;
-  font-weight: 500;
+  font-size: 16px;
+  font-weight: 600;
   cursor: pointer;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
 }
 
 .login-button:hover {
-  opacity: 0.9;
+  transform: translateY(-2px);
+  box-shadow: 0 6px 15px rgba(0, 119, 204, 0.4);
+  background: #005fa3; /* darker blue on hover */
+}
+
+.login-footer {
+  margin-top: 16px;
+  text-align: center;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.login-footer a {
+  color: var(--primary);
+  text-decoration: none;
+  font-weight: 500;
+}
+
+.login-footer a:hover {
+  text-decoration: underline;
 }

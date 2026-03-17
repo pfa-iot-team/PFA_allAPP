@@ -25,6 +25,11 @@ const io=new Server(server,{
 });
 io.on("connection",(socket)=>{
   console.log("🟢 Frontend connected:", socket.id);
+   // --- Listen for chat messages from any client ---
+  socket.on("chatMessage", (msg) => {
+    // Broadcast the message to all connected clients
+    io.emit("chatMessage", msg);
+  });
   socket.on("disconnect", () => {
     console.log("🔴 Frontend disconnected:", socket.id);
   });

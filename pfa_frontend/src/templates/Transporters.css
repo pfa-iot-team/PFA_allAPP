@@ -118,3 +118,30 @@
   align-items:center;
   justify-content:center;
 }
+.back-btn {
+  background-color: lightblue; /* soft pink */
+  color: white;
+  padding: 10px 20px;
+  border-radius: 25px; /* rounded pill shape */
+  border: none;
+  font-size: 1rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Add a cute hover effect */
+.back-btn:hover {
+  background-color: blue;
+  transform: translateY(-2px) scale(1.05);
+  box-shadow: 0 6px 8px rgba(0,0,0,0.15);
+}
+
+/* Optional: add a small icon before the text */
+.back-btn::before {/* left arrow emoji */
+  font-size: 1.1rem;
+}

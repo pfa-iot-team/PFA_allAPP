@@ -29,8 +29,8 @@ const TransportersPage = () => {
           <p><b>En transport</b></p>
           <p>{cmd.route}</p>
           <p>{cmd.orders} commandes en cours</p>
-          <button onClick={() => setSelected(cmd)}>
-            Voir les détails →
+          <button className="back-btn" onClick={() => setSelected(cmd)}>
+            Voir les détails 
           </button>
         </div>
       ))}

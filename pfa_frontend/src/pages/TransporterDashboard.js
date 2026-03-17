@@ -48,10 +48,8 @@ function TransporterDashboard() {
   const [commands] = useState(mockCommands);
   const [selectedCommand, setSelectedCommand] = useState(mockCommands[0]);
   const [sensorData, setSensorData] = useState([]);
-  const [chatMessages, setChatMessages] = useState([
-    { sender: "admin", message: "Bonjour, votre prochaine livraison est prête." },
-    { sender: "transporter", message: "Parfait, je suis en route." },
-  ]);
+  const [chatMessages, setChatMessages] = useState([]);
+  const [socket, setSocket] = useState(null);
 
   // --- Initial fetch + socket connection ---
   useEffect(() => {
@@ -69,21 +67,30 @@ function TransporterDashboard() {
     };
     fetchInitialData();
 
-    const socket = io("http://localhost:5000"); // backend URL
-    socket.on("sensorUpdate", (newData) => {
+    // --- Socket.io connection ---
+    const sock = io("http://localhost:5000"); // backend URL
+    setSocket(sock);
+
+    sock.on("sensorUpdate", (newData) => {
       if (newData.lotId === selectedCommand?.lotId && newData.value?.gps) {
         setSensorData(prev => [...prev, newData]);
       }
     });
 
-    return () => socket.disconnect();
+    sock.on("chatMessage", (msg) => {
+      setChatMessages(prev => [...prev, msg]);
+    });
+
+    return () => sock.disconnect();
   }, [selectedCommand]);
 
   const handleSendMessage = (e) => {
     e.preventDefault();
     const input = e.target.elements.message;
     if (input.value.trim()) {
-      setChatMessages(prev => [...prev, { sender: "transporter", message: input.value }]);
+      const msg = { sender: "transporter", message: input.value };
+      setChatMessages(prev => [...prev, msg]);
+      if (socket) socket.emit("chatMessage", msg);
       input.value = "";
     }
   };
@@ -173,7 +180,9 @@ function TransporterDashboard() {
         <h2>Chat Admin</h2>
         <div className="chat-messages">
           {chatMessages.map((msg, idx) => (
-            <div key={idx} className={`chat-message ${msg.sender}`}>{msg.message}</div>
+            <div key={idx} className={`chat-message ${msg.sender}`}>
+              {msg.message}
+            </div>
           ))}
         </div>
         <form className="chat-input" onSubmit={handleSendMessage}>

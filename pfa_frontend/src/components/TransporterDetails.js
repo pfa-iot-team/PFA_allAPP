@@ -86,7 +86,7 @@ const TransporterDetails = ({ transporter, goBack }) => {
 
   return (
     <div className="transporter-details">
-      <button onClick={goBack} className="back-btn">← Retour</button>
+      <button onClick={goBack} className="back-btn">Retour</button>
 
       <h2>{transporter.transporter}</h2>
       <p>{transporter.vehicle}</p>

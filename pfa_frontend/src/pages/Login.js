@@ -50,6 +50,12 @@ const Login = () => {
             Login
           </button>
         </form>
+        <p className="register-footer">
+          Create new account ?{" "}
+          <span className="register-link" onClick={() => navigate("/register")}>
+            Register
+          </span>
+        </p>
       </div>
     </div>
   );
