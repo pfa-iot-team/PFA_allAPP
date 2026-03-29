@@ -4,19 +4,32 @@ export const createSensorData=(data)=>{
 };
  
 
-// CREATE a lot
+// ================= GET ALL SENSOR DATA =================
+// Optional filter (ADMIN / TRANSPORTER)
 export const getAllSensorDatas = async (filter = {}) => {
   return await SensorData.find(filter).sort({ createdAt: 1 });
 };
-export const getSensorDataById=(id)=>{
-    return SensorData.findById(id);
+
+// ================= GET SENSOR DATA BY ID =================
+export const getSensorDataById = (id) => {
+  return SensorData.findById(id);
 };
-export const updateSensorData=(id,data)=>{
-    return SensorData.findByIdAndUpdate(id,data,{new:true});
+
+// ================= UPDATE SENSOR DATA =================
+export const updateSensorData = (id, data) => {
+  return SensorData.findByIdAndUpdate(id, data, { new: true });
 };
-export const deleteSensorData=(id)=>{
-    return SensorData.findByIdAndDelete(id);
+
+// ================= DELETE SENSOR DATA =================
+export const deleteSensorData = (id) => {
+  return SensorData.findByIdAndDelete(id);
 };
-export const getSensorDataByLotId = async (lotId) => {
-  return await SensorData.find({ lotId }).sort({ createdAt: 1 });
+
+// ================= GET SENSOR DATA BY LOT =================
+// Now supports optional filtering (TRANSPORTER / PHARMACY)
+export const getSensorDataByLotId = async (lotId, extraFilter = {}) => {
+  return await SensorData.find({
+    lotId,
+    ...extraFilter, // ✅ NEW
+  }).sort({ createdAt: 1 });
 };

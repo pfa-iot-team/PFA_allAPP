@@ -16,7 +16,8 @@ export const createSensorData = async (req, res) => {
 
 // ================= GET ALL SENSOR DATA =================
 // ADMIN: sees all
-// TRANSPORTER/PHARMACY: forbidden (must use lotId endpoint)
+// TRANSPORTER: sees only his data
+// PHARMACY: forbidden (must use lotId endpoint)
 export const getSensorDatas = async (req, res) => {
   try {
     const userRole = req.user.role;
@@ -39,22 +40,37 @@ export const getSensorDatas = async (req, res) => {
 };
 
 // ================= GET SINGLE SENSOR DATA =================
-// Any role can fetch by ID if allowed (ADMIN or TRANSPORTER can check their lot)
+// ADMIN: full access
+// TRANSPORTER: only his data
+// PHARMACY: only if linked to the lot
 export const getSensorData = async (req, res) => {
   try {
     const sensorData = await sensorDataService.getSensorDataById(req.params.id);
     if (!sensorData)
       return res.status(404).json({ message: "SensorData not found" });
 
-    // Restrict access for non-admin users
-    if (
-      req.user.role !== "ADMIN" &&
-      req.user._id !== sensorData.transporterId?.toString()
-    ) {
-      return res.status(403).json({ message: "Access forbidden" });
+    // ADMIN → allowed
+    if (req.user.role === "ADMIN") {
+      return res.status(200).json(sensorData);
     }
 
-    res.status(200).json(sensorData);
+    // TRANSPORTER → check ownership
+    if (
+      req.user.role === "TRANSPORTER" &&
+      req.user._id.toString() === sensorData.transporterId?.toString()
+    ) {
+      return res.status(200).json(sensorData);
+    }
+
+    // PHARMACY → check pharmacyId
+    if (
+      req.user.role === "PHARMACY" &&
+      req.user._id.toString() === sensorData.pharmacyId?.toString()
+    ) {
+      return res.status(200).json(sensorData);
+    }
+
+    return res.status(403).json({ message: "Access forbidden" });
   } catch (err) {
     console.error("Error in getSensorData:", err);
     res.status(500).json({ message: err.message });
@@ -94,7 +110,8 @@ export const deleteSensorDataController = async (req, res) => {
 
 // ================= GET SENSOR DATA BY LOT =================
 // ADMIN: can fetch any lot
-// TRANSPORTER: can only fetch sensor data of lots assigned to them
+// TRANSPORTER: only his lots
+// PHARMACY: only its own lots
 export const getSensorDataByLotId = async (req, res) => {
   try {
     const { lotId } = req.params;
@@ -102,9 +119,14 @@ export const getSensorDataByLotId = async (req, res) => {
 
     let query = { lotId };
 
-    // Restrict for non-admin
+    // TRANSPORTER restriction
     if (req.user.role === "TRANSPORTER") {
       query.transporterId = req.user._id;
+    }
+
+    // ✅ NEW: PHARMACY restriction
+    if (req.user.role === "PHARMACY") {
+      query.pharmacyId = req.user._id;
     }
 
     const data = await SensorData.find(query).sort({ createdAt: 1 });
