@@ -1,18 +1,31 @@
 // src/pages/TransporterDetails.js
 import React, { useState, useEffect } from "react";
-import { getSensorData } from "../services/api.js";
+import ChatPanel from "../components/ChatPanel";
+import { getSensorData, getUsers } from "../services/api.js";
 import "../templates/Transporters.css";
-import { MapContainer, TileLayer, Marker, Popup, Polyline, useMap } from "react-leaflet";
+import {
+  MapContainer,
+  TileLayer,
+  Marker,
+  Popup,
+  Polyline,
+  useMap,
+} from "react-leaflet";
 import { Line } from "react-chartjs-2";
-import { Chart as ChartJS, LineElement, CategoryScale, LinearScale, PointElement } from "chart.js";
+import {
+  Chart as ChartJS,
+  LineElement,
+  CategoryScale,
+  LinearScale,
+  PointElement,
+} from "chart.js";
 import L from "leaflet";
-import { io } from "socket.io-client";
 import "leaflet/dist/leaflet.css";
 
-// Register chart.js components
+// Chart.js
 ChartJS.register(LineElement, CategoryScale, LinearScale, PointElement);
 
-// Fix Leaflet default icon
+// Leaflet fix
 delete L.Icon.Default.prototype._getIconUrl;
 L.Icon.Default.mergeOptions({
   iconRetinaUrl: require("leaflet/dist/images/marker-icon-2x.png"),
@@ -20,7 +33,7 @@ L.Icon.Default.mergeOptions({
   shadowUrl: require("leaflet/dist/images/marker-shadow.png"),
 });
 
-// Custom DivIcon with 📍
+// 📍 Icon
 const PinIcon = new L.DivIcon({
   html: "📍",
   className: "custom-pin",
@@ -28,7 +41,7 @@ const PinIcon = new L.DivIcon({
   iconAnchor: [15, 30],
 });
 
-// Recenter map dynamically when position changes
+// Recenter map
 function RecenterMap({ lat, lng }) {
   const map = useMap();
   useEffect(() => {
@@ -41,16 +54,32 @@ function RecenterMap({ lat, lng }) {
 
 const TransporterDetails = ({ transporter, goBack }) => {
   const [sensorData, setSensorData] = useState([]);
+  const [users, setUsers] = useState([]);
 
+  // Get users
+  useEffect(() => {
+    const fetchUsers = async () => {
+      try {
+        const res = await getUsers();
+        setUsers(res.data);
+      } catch (err) {
+        console.error("Error fetching users:", err);
+      }
+    };
+    fetchUsers();
+  }, []);
+
+  const currentUser = users.find((u) => u._id === transporter?.transporterId);
+
+  // Sensor data
   useEffect(() => {
     if (!transporter?.lotId) return;
 
-    // --- Fetch initial data ---
     const fetchData = async () => {
       try {
         const res = await getSensorData(transporter.lotId);
         const filtered = (Array.isArray(res.data) ? res.data : []).filter(
-          d => d.value?.gps && !isNaN(d.value.gps.lat) && !isNaN(d.value.gps.lng)
+          (d) => d.value?.gps && !isNaN(d.value.gps.lat) && !isNaN(d.value.gps.lng)
         );
         setSensorData(filtered);
       } catch (err) {
@@ -59,64 +88,78 @@ const TransporterDetails = ({ transporter, goBack }) => {
       }
     };
     fetchData();
-
-    // --- Socket.io live updates ---
-    const socket = io("http://localhost:5000"); // replace with your backend URL
-    socket.on("sensorUpdate", (newData) => {
-      if (newData.lotId === transporter.lotId && newData.value?.gps) {
-        setSensorData(prev => [...prev, newData]);
-      }
-    });
-
-    return () => socket.disconnect();
   }, [transporter?.lotId]);
 
-  // --- Chart and map data ---
-  const labels = sensorData.map(d => new Date(d.createdAt).toLocaleTimeString());
-  const temperature = sensorData.map(d => Number(d.value?.temperature) || 0);
-  const humidity = sensorData.map(d => Number(d.value?.humidity) || 0);
-  const light = sensorData.map(d => Number(d.value?.light) || 0);
+  const positions = sensorData.map((d) => [Number(d.value.gps.lat), Number(d.value.gps.lng)]);
+  const currentPosition =
+    positions.length > 0
+      ? positions[positions.length - 1]
+      : [transporter.route?.start?.lat || 36.8065, transporter.route?.start?.lng || 10.1815];
 
-  const tempData = { labels, datasets: [{ label: "Température °C", data: temperature, borderColor: "red", fill: false, tension: 0.3 }] };
-  const humidityData = { labels, datasets: [{ label: "Humidité %", data: humidity, borderColor: "blue", fill: false, tension: 0.3 }] };
-  const lightData = { labels, datasets: [{ label: "Lumière lux", data: light, borderColor: "green", fill: false, tension: 0.3 }] };
+  // Chart data
+  const labels = sensorData.map((d) => new Date(d.createdAt).toLocaleTimeString());
+  const temperature = sensorData.map((d) => Number(d.value?.temperature) || 0);
+  const humidity = sensorData.map((d) => Number(d.value?.humidity) || 0);
+  const light = sensorData.map((d) => Number(d.value?.light) || 0);
 
-  const positions = sensorData.map(d => [Number(d.value.gps.lat), Number(d.value.gps.lng)]);
-  const currentPosition = positions.length > 0 ? positions[positions.length - 1] : [36.8065, 10.1815];
+  const tempData = { labels, datasets: [{ label: "Température °C", data: temperature, borderColor: "red" }] };
+  const humidityData = { labels, datasets: [{ label: "Humidité %", data: humidity, borderColor: "blue" }] };
+  const lightData = { labels, datasets: [{ label: "Lumière lux", data: light, borderColor: "green" }] };
 
   return (
-    <div className="transporter-details">
-      <button onClick={goBack} className="back-btn">Retour</button>
+    <div className="transporter-details-page">
+      {/* Left/Main content */}
+      <div className="transporter-main">
+        <button onClick={goBack} className="back-btn">
+          Retour
+        </button>
+        <h2>{currentUser?.name || "Transporteur"}</h2>
+        <p>📦 <b>Commandes </b>: {transporter.orders}</p>
+        <p>💊 <b>Produit:</b> {transporter.product}</p>
+        <p>🏥 <b>Pharmacie:</b> {transporter.pharmacy}</p>
+        <p>
+          <b>📊 Status:</b>
+          {transporter.status === "En cours" && " 🚚 En cours"}
+          {transporter.status === "livré" && " ✅ Livré"}
+          {transporter.status === "anomalie" && " ⚠️ Anomalie"}
+        </p>
 
-      <h2>{transporter.transporter}</h2>
-      <p>{transporter.vehicle}</p>
-      <p>Route: {transporter.route}</p>
-      <p>Commandes: {transporter.orders}</p>
-      <p>Produit: {transporter.product}</p>
-      <p>Pharmacie: {transporter.pharmacy}</p>
-      <p>Status: {transporter.status}</p>
+        {/* Map */}
+        <h3>Position en temps réel</h3>
+        <MapContainer center={currentPosition} zoom={10} style={{ height: "300px", width: "100%" }}>
+          <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
+          {positions.length > 0 && (
+            <Marker position={currentPosition} icon={PinIcon}>
+              <Popup>Position actuelle</Popup>
+            </Marker>
+          )}
+          {positions.length > 1 && <Polyline positions={positions} color="blue" />}
+          <RecenterMap lat={currentPosition[0]} lng={currentPosition[1]} />
+        </MapContainer>
 
-      <h3>Position en temps réel</h3>
-      <MapContainer
-        center={currentPosition}
-        zoom={10}
-        style={{ height: "300px", width: "100%", marginBottom: "20px" }}
-        key={currentPosition.join(",")}
-      >
-        <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
-        {positions.length > 0 && <Marker position={currentPosition} icon={PinIcon}><Popup>Position actuelle du transporteur</Popup></Marker>}
-        {positions.length > 1 && <Polyline positions={positions} color="blue" />}
-        <RecenterMap lat={currentPosition[0]} lng={currentPosition[1]} />
-      </MapContainer>
+        {/* Charts */}
+        <h4>Surveillance environnementale</h4>
+                    <div className="charts-cards">
+                      <div className="sensor-card">
+                        <h5>TEMPERATURE</h5>
+                        <Line data={tempData} options={{ responsive: true, plugins: { legend: { display: false } } }} />
+                        <div className="live-value">Dernière valeur: {temperature.slice(-1)[0]}</div>
+                      </div>
+                      <div className="sensor-card">
+                        <h5>HUMIDITY</h5>
+                        <Line data={humidityData} options={{ responsive: true, plugins: { legend: { display: false } } }} />
+                        <div className="live-value">Dernière valeur: {humidity.slice(-1)[0]}</div>
+                      </div>
+                      <div className="sensor-card">
+                        <h5>LIGHT</h5>
+                        <Line data={lightData} options={{ responsive: true, plugins: { legend: { display: false } } }} />
+                        <div className="live-value">Dernière valeur: {light.slice(-1)[0]}</div>
+                      </div>
+                    </div>
+      </div>
 
-      <h3>Température en temps réel</h3>
-      <Line data={tempData} options={{ responsive: true, plugins: { legend: { display: false } } }} />
-
-      <h3>Humidité en temps réel</h3>
-      <Line data={humidityData} options={{ responsive: true, plugins: { legend: { display: false } } }} />
-
-      <h3>Luminosité en temps réel</h3>
-      <Line data={lightData} options={{ responsive: true, plugins: { legend: { display: false } } }} />
+      {/* ✅ FIXED CHAT (ONLY THIS LINE CHANGED) */}
+        <ChatPanel transporterId={transporter.transporterId} />
     </div>
   );
 };

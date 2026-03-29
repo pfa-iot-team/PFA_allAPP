@@ -5,9 +5,10 @@ import L from "leaflet";
 import { Line } from "react-chartjs-2";
 import "leaflet/dist/leaflet.css";
 import "../templates/DashboardTransporter.css";
-import { getSensorData } from "../services/api.js";
 import mockCommands from "./FakeCommands.js";
 import { io } from "socket.io-client";
+import { getSensorData, getUsers } from "../services/api.js";
+import { jwtDecode } from "jwt-decode";
 
 import {
   Chart as ChartJS,
@@ -36,40 +37,70 @@ const PinIcon = new L.DivIcon({
 function RecenterMap({ lat, lng }) {
   const map = useMap();
   useEffect(() => {
-    if (lat != null && lng != null) {
-      map.setView([lat, lng]);
-    }
+    if (lat != null && lng != null) map.setView([lat, lng]);
   }, [lat, lng, map]);
   return null;
 }
 
 function TransporterDashboard() {
   const defaultPosition = useMemo(() => [36.8065, 10.1815], []);
-  const [commands] = useState(mockCommands);
-  const [selectedCommand, setSelectedCommand] = useState(mockCommands[0]);
+  const [allCommands] = useState(mockCommands);
+  const [userCommands, setUserCommands] = useState([]);
+  const [selectedCommand, setSelectedCommand] = useState(null);
   const [sensorData, setSensorData] = useState([]);
+  const [users, setUsers] = useState([]);
   const [chatMessages, setChatMessages] = useState([]);
   const [socket, setSocket] = useState(null);
+  const [userId, setUserId] = useState(null);
 
-  // --- Initial fetch + socket connection ---
+  // ✅ Get userId
   useEffect(() => {
+    const token = localStorage.getItem("token");
+    if (token) {
+      const decoded = jwtDecode(token);
+      setUserId(decoded._id || decoded.id);
+    }
+  }, []);
+
+  // ✅ Filter commands
+  useEffect(() => {
+    if (userId) {
+      const filtered = allCommands.filter(cmd => cmd.transporterId === userId);
+      setUserCommands(filtered);
+      setSelectedCommand(filtered[0] || null);
+    }
+  }, [userId, allCommands]);
+
+  // ✅ Socket + data
+  useEffect(() => {
+    if (!selectedCommand) return;
+
+    const token = localStorage.getItem("token");
+
     const fetchInitialData = async () => {
-      if (!selectedCommand?.lotId) return;
       try {
-        const res = await getSensorData(selectedCommand.lotId);
+        const res = await getSensorData(selectedCommand.lotId, token);
         const data = Array.isArray(res.data) ? res.data : [];
-        const filtered = data.filter(d => d.value?.gps && !isNaN(d.value.gps.lat) && !isNaN(d.value.gps.lng));
+        const filtered = data.filter(
+          d => d.value?.gps && !isNaN(d.value.gps.lat) && !isNaN(d.value.gps.lng)
+        );
         setSensorData(filtered);
-      } catch (err) {
-        console.error("Failed to fetch initial sensor data:", err);
+      } catch {
         setSensorData([]);
       }
     };
     fetchInitialData();
 
-    // --- Socket.io connection ---
-    const sock = io("http://localhost:5000"); // backend URL
+    // ✅ FIXED SOCKET CONFIG
+    const sock = io("http://localhost:5000", {
+      auth: { token },
+      transports: ["websocket"] // ✅ FIX WARNING
+    });
+
     setSocket(sock);
+
+    // ✅ JOIN ROOM (CRITICAL FIX)
+    sock.emit("joinRoom", selectedCommand.transporterId);
 
     sock.on("sensorUpdate", (newData) => {
       if (newData.lotId === selectedCommand?.lotId && newData.value?.gps) {
@@ -84,18 +115,36 @@ function TransporterDashboard() {
     return () => sock.disconnect();
   }, [selectedCommand]);
 
+  // ✅ Users
+  useEffect(() => {
+    const fetchUsers = async () => {
+      try {
+        const token = localStorage.getItem("token");
+        const res = await getUsers(token);
+        setUsers(res.data);
+      } catch {}
+    };
+    fetchUsers();
+  }, []);
+
+  const currentUser = users.find(u => u._id === selectedCommand?.transporterId);
+
+  // ✅ SEND MESSAGE FIX
   const handleSendMessage = (e) => {
     e.preventDefault();
     const input = e.target.elements.message;
-    if (input.value.trim()) {
-      const msg = { sender: "transporter", message: input.value };
-      setChatMessages(prev => [...prev, msg]);
-      if (socket) socket.emit("chatMessage", msg);
+
+    if (input.value.trim() && socket) {
+      socket.emit("chatMessage", {
+        roomId: selectedCommand.transporterId, // ✅ REQUIRED
+        message: input.value
+      });
+
       input.value = "";
     }
   };
 
-  // --- Map & chart data ---
+  // --- Map data ---
   const positions = sensorData.map(d => [Number(d.value.gps.lat), Number(d.value.gps.lng)]);
   const currentPosition = positions.length > 0 ? positions[positions.length - 1] : defaultPosition;
 
@@ -103,53 +152,47 @@ function TransporterDashboard() {
   const humidity = sensorData.map(d => Number(d.value?.humidity) || 0);
   const light = sensorData.map(d => Number(d.value?.light) || 0);
 
-  const tempData = { labels: positions.map((_, i) => i + 1), datasets: [{ data: temperature, borderColor: "red", fill: false, tension: 0.3 }] };
-  const humidityData = { labels: positions.map((_, i) => i + 1), datasets: [{ data: humidity, borderColor: "blue", fill: false, tension: 0.3 }] };
-  const lightData = { labels: positions.map((_, i) => i + 1), datasets: [{ data: light, borderColor: "green", fill: false, tension: 0.3 }] };
+  const tempData = { labels: positions.map((_, i) => i + 1), datasets: [{ data: temperature, borderColor: "red" }] };
+  const humidityData = { labels: positions.map((_, i) => i + 1), datasets: [{ data: humidity, borderColor: "blue" }] };
+  const lightData = { labels: positions.map((_, i) => i + 1), datasets: [{ data: light, borderColor: "green" }] };
 
   return (
     <div className="dashboard">
       {/* LEFT PANEL */}
       <div className="command-list">
-        <h2>Commandes</h2>
-        {commands.map(cmd => (
+        <h2>Mes Commandes</h2>
+        {userCommands.map(cmd => (
           <div
             key={cmd._id}
             className={`command-item ${selectedCommand?._id === cmd._id ? "active" : ""}`}
             onClick={() => {
               setSelectedCommand(cmd);
-              setSensorData([]); // reset sensorData for new command
+              setSensorData([]);
+              setChatMessages([]); // ✅ reset chat
             }}
           >
             <h3>{cmd.product}</h3>
             <p>{cmd.pharmacy}</p>
-            <p><small>{cmd.route}</small></p>
-            <span className={`status ${cmd.status}`}>{cmd.status.toUpperCase()}</span>
+            <span className={`status ${cmd.status}`}>{cmd.status}</span>
           </div>
         ))}
       </div>
 
-      {/* CENTER PANEL */}
+      {/* CENTER */}
       <div className="command-details">
-        <h2>Carte des destinations</h2>
-        <div className="map-container">
-          <MapContainer center={currentPosition} zoom={12} style={{ height: "400px", width: "100%" }} key={currentPosition.join(",")}>
-            <TileLayer
-              attribution="© OpenStreetMap contributors"
-              url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-            />
-            {positions.length > 0 && <Marker position={currentPosition} icon={PinIcon}><Popup>Position actuelle</Popup></Marker>}
-            {positions.length > 1 && <Polyline positions={positions} color="blue" />}
-            <RecenterMap lat={currentPosition[0]} lng={currentPosition[1]} />
-          </MapContainer>
-        </div>
+        <MapContainer center={currentPosition} zoom={12} style={{ height: "400px" }}>
+          <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
+          {positions.length > 0 && <Marker position={currentPosition} icon={PinIcon}><Popup>Position actuelle</Popup></Marker>}
+          {positions.length > 1 && <Polyline positions={positions} color="blue" />}
+          <RecenterMap lat={currentPosition[0]} lng={currentPosition[1]} />
+        </MapContainer>
 
         {selectedCommand && (
           <div className="lots-container">
             <h3>Commande {selectedCommand.lotId}</h3>
             <p><strong>Pharmacie:</strong> {selectedCommand.pharmacy}</p>
             <p><strong>Produit:</strong> {selectedCommand.product}</p>
-            <p><strong>Transporteur:</strong> {selectedCommand.transporter}</p>
+            <p><strong>Transporteur:</strong> {currentUser?.name}</p>
             <p><strong>Véhicule:</strong> {selectedCommand.vehicle}</p>
             <p><strong>Nombre d'ordres:</strong> {selectedCommand.orders}</p>
 
@@ -175,18 +218,20 @@ function TransporterDashboard() {
         )}
       </div>
 
-      {/* RIGHT PANEL */}
+      {/* RIGHT CHAT */}
       <div className="chat-panel">
         <h2>Chat Admin</h2>
+
         <div className="chat-messages">
           {chatMessages.map((msg, idx) => (
-            <div key={idx} className={`chat-message ${msg.sender}`}>
-              {msg.message}
+            <div key={idx} className={`chat-messages ${msg.sender}`}>
+              {msg.sender}: {msg.message}
             </div>
           ))}
         </div>
-        <form className="chat-input" onSubmit={handleSendMessage}>
-          <input name="message" placeholder="Écrire un message..." />
+
+        <form onSubmit={handleSendMessage}>
+          <input name="message" placeholder="Écrire..." />
           <button type="submit">Envoyer</button>
         </form>
       </div>

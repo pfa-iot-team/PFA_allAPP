@@ -5,8 +5,8 @@ export const createSensorData=(data)=>{
  
 
 // CREATE a lot
-export const getAllSensorDatas=()=>{
-    return  SensorData.find();
+export const getAllSensorDatas = async (filter = {}) => {
+  return await SensorData.find(filter).sort({ createdAt: 1 });
 };
 export const getSensorDataById=(id)=>{
     return SensorData.findById(id);

@@ -1,0 +1,20 @@
+.alerts-panel {
+  margin: 10px 0;
+}
+
+.alert-card {
+  background-color: #f8d7da;
+  color: #721c24;
+  padding: 10px;
+  margin-bottom: 5px;
+  border-radius: 5px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.alert-card button {
+  margin-left: 10px;
+  cursor: pointer;
+  padding: 2px 5px;
+}

@@ -1,95 +1,118 @@
+// src/controllers/sensorData.controller.js
 import * as sensorDataService from "../services/sensorData.service.js";
 import SensorData from "../models/SensorData.js";
-export const createSensorData=async(req,res)=>{
-    const sensorData =await sensorDataService.createSensorData(req.body);
-    res.status(201).json(sensorData)
+
+// ================= CREATE SENSOR DATA =================
+// Only ADMIN can create sensor data
+export const createSensorData = async (req, res) => {
+  try {
+    const sensorData = await sensorDataService.createSensorData(req.body);
+    res.status(201).json(sensorData);
+  } catch (err) {
+    console.error("Error in createSensorData:", err);
+    res.status(500).json({ message: err.message });
+  }
 };
+
+// ================= GET ALL SENSOR DATA =================
+// ADMIN: sees all
+// TRANSPORTER/PHARMACY: forbidden (must use lotId endpoint)
 export const getSensorDatas = async (req, res) => {
-    try {
+  try {
+    const userRole = req.user.role;
+    const userId = req.user._id;
 
-        // 1️⃣ Get role from JWT (set by authMiddleware)
-        const userRole = req.user.role;
-
-        let sensorDatas;
-
-        // 2️⃣ Check role
-        if (userRole === "ADMIN") {
-
-            // Admin sees ALL data
-            sensorDatas = await sensorDataService.getAllSensorDatas();
-
-        } else if (userRole === "TRANSPORTER") {
-
-            // Transporter sees only transporter data
-            sensorDatas = await sensorDataService.getSensorDatasByRole("TRANSPORTER");
-
-        } else if (userRole === "PHARMACY") {
-
-            // Pharmacy sees only pharmacy data
-            sensorDatas = await sensorDataService.getSensorDatasByRole("PHARMACY");
-
-        } else {
-            return res.status(403).json({ message: "Access denied" });
-        }
-
-        res.status(200).json(sensorDatas);
-
-    } catch (err) {
-        res.status(500).json({ message: err.message });
+    let data;
+    if (userRole === "ADMIN") {
+      data = await sensorDataService.getAllSensorDatas();
+    } else if (userRole === "TRANSPORTER") {
+      data = await sensorDataService.getAllSensorDatas({ transporterId: userId });
+    } else {
+      return res.status(403).json({ message: "Access denied" });
     }
-};
-export const getSensorData=async(req,res)=>{
-    try{
-        const SensorData= await sensorDataService.getSensorDataById(req.params.id);
-        if(!SensorData)return res.status(404).json({message:"SensorData not found"});
-        res.status(200).json(SensorData);
-    }catch(err){
-        res.status(500).json({message:err.message});
-    }
-};
-export const updateSensorDataController=async(req,res)=>{
-    try{
-        const SensorData=await sensorDataService.updateSensorData(req.params.id,req.body);
-        if(!SensorData)return res.status(404).json({message:"SensorData not found"});
-        res.status(200).json(SensorData);
-    }catch(err){
-        res.status(500).json({message:err.message});
-    }
-};
-export const deleteSensorDataController=async(req,res)=>{
-    try{
-        const SensorData=await sensorDataService.deleteSensorData(req.params.id);
-        if(!SensorData)res.status(404).json({message:"SensorData not found"});
-        res.status(204).send();
-    }catch(err){
-        res.status(500).json({message:err.message});
-    }
-};
-// export const getSensorDataByLotId = async (lotId) => {
 
-//   const data = await SensorData
-//     .find({ lotId })
-//     .sort({ timestamp: 1 });
+    res.status(200).json(data);
+  } catch (err) {
+    console.error("Error in getSensorDatas:", err);
+    res.status(500).json({ message: err.message });
+  }
+};
 
-//   return data;
+// ================= GET SINGLE SENSOR DATA =================
+// Any role can fetch by ID if allowed (ADMIN or TRANSPORTER can check their lot)
+export const getSensorData = async (req, res) => {
+  try {
+    const sensorData = await sensorDataService.getSensorDataById(req.params.id);
+    if (!sensorData)
+      return res.status(404).json({ message: "SensorData not found" });
+
+    // Restrict access for non-admin users
+    if (
+      req.user.role !== "ADMIN" &&
+      req.user._id !== sensorData.transporterId?.toString()
+    ) {
+      return res.status(403).json({ message: "Access forbidden" });
+    }
+
+    res.status(200).json(sensorData);
+  } catch (err) {
+    console.error("Error in getSensorData:", err);
+    res.status(500).json({ message: err.message });
+  }
+};
+
+// ================= UPDATE SENSOR DATA =================
+// Only ADMIN can update
+export const updateSensorDataController = async (req, res) => {
+  try {
+    const sensorData = await sensorDataService.updateSensorData(
+      req.params.id,
+      req.body
+    );
+    if (!sensorData)
+      return res.status(404).json({ message: "SensorData not found" });
+    res.status(200).json(sensorData);
+  } catch (err) {
+    console.error("Error in updateSensorDataController:", err);
+    res.status(500).json({ message: err.message });
+  }
+};
+
+// ================= DELETE SENSOR DATA =================
+// Only ADMIN can delete
+export const deleteSensorDataController = async (req, res) => {
+  try {
+    const sensorData = await sensorDataService.deleteSensorData(req.params.id);
+    if (!sensorData)
+      return res.status(404).json({ message: "SensorData not found" });
+    res.status(204).send();
+  } catch (err) {
+    console.error("Error in deleteSensorDataController:", err);
+    res.status(500).json({ message: err.message });
+  }
+};
+
+// ================= GET SENSOR DATA BY LOT =================
+// ADMIN: can fetch any lot
+// TRANSPORTER: can only fetch sensor data of lots assigned to them
 export const getSensorDataByLotId = async (req, res) => {
   try {
     const { lotId } = req.params;
+    console.log("Fetching sensor data for lotId:", lotId);
 
-    console.log("lotId received:", lotId);
+    let query = { lotId };
 
-    const data = await SensorData.find({ lotId });
+    // Restrict for non-admin
+    if (req.user.role === "TRANSPORTER") {
+      query.transporterId = req.user._id;
+    }
 
-    console.log("data found:", data);
+    const data = await SensorData.find(query).sort({ createdAt: 1 });
+    console.log("Found data:", data.length);
 
-    // Always return array (even empty)
-    return res.status(200).json(data);
-
+    res.status(200).json(data);
   } catch (error) {
-    console.error("ERROR in getSensorDataByLotId:", error);
-    return res.status(500).json({
-      message: "Server error",
-      error: error.message,
-    });
+    console.error("Error in getSensorDataByLotId:", error);
+    res.status(500).json({ message: error.message });
   }
 };

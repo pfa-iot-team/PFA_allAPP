@@ -1,48 +1,71 @@
+// src/components/ChatPanel.js
 import React, { useState, useEffect } from "react";
 import { io } from "socket.io-client";
-
-function ChatPanel() {
+import "../templates/Transporters.css"; 
+function ChatPanel({ transporterId }) {
   const [messages, setMessages] = useState([]);
   const [input, setInput] = useState("");
   const [socket, setSocket] = useState(null);
 
   useEffect(() => {
-    const sock = io("http://localhost:5000");
+    const token = localStorage.getItem("token");
+    if (!token || !transporterId) return;
+
+    const sock = io("http://localhost:5000", {
+      transports: ["websocket"],
+      auth: { token },
+    });
+
     setSocket(sock);
 
+    sock.on("connect", () => {
+      console.log("✅ Connected:", sock.id);
+      sock.emit("joinRoom", transporterId); // 🔥 IMPORTANT
+    });
+
     sock.on("chatMessage", (msg) => {
-      setMessages(prev => [...prev, msg]);
+      setMessages((prev) => [...prev, msg]); // ✅ ONLY here
+    });
+
+    sock.on("connect_error", (err) => {
+      console.error("Socket error:", err.message);
     });
 
     return () => sock.disconnect();
-  }, []);
+  }, [transporterId]);
 
-  const sendMessage = () => {
-    if (!input.trim()) return;
-    const msg = { sender: "admin", message: input };
-    setMessages(prev => [...prev, msg]);
-    socket.emit("chatMessage", msg);
-    setInput("");
+  const sendMessage = (e) => {
+    e.preventDefault();
+    if (!input.trim() || !socket) return;
+
+    socket.emit("chatMessage", {
+      roomId: transporterId,
+      message: input,
+    });
+
+    setInput(""); // ❌ DO NOT add message manually
   };
 
   return (
     <div className="chat-panel">
-      <h3>Chat Distributeur</h3>
-      <div className="chat-box">
+      <h3>Chat</h3>
+
+      <div className="chat-messages">
         {messages.map((msg, i) => (
-          <div key={i} className={`message ${msg.sender}`}>
-            {msg.message}
+          <div key={i} className={`chat-messages ${msg.sender}`}>
+            <strong>{msg.sender}:</strong> {msg.message}
           </div>
         ))}
       </div>
-      <div className="chat-input">
+
+      <form onSubmit={sendMessage}>
         <input
           value={input}
           onChange={(e) => setInput(e.target.value)}
-          placeholder="message..."
+          placeholder="Message..."
         />
-        <button onClick={sendMessage}>Send</button>
-      </div>
+        <button type="submit">Send</button>
+      </form>
     </div>
   );
 }

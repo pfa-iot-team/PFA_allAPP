@@ -1,9 +1,7 @@
+// src/routes/sensorDatas.routes.js
 import express from "express";
-import authMiddleware from "../middlewares/auth.middleware.js";
-import authorizeRoles from "../middlewares/role.middleware.js";
+import authMiddleware, { authorize } from "../middlewares/auth.middleware.js";
 import validate from "../middlewares/validate.middleware.js";
-// import { getSensorDataByLotId } from "../src/controllers/sensorData.controller.js";
-
 import {
   createSensorData,
   getSensorDatas,
@@ -25,27 +23,36 @@ const router = express.Router();
 router.post(
   "/",
   authMiddleware,
-  authorizeRoles("ADMIN"),
+  authorize(["ADMIN"]),
   createSensorDataValidation,
   validate,
   createSensorData
 );
 
 /* ================= GET ALL ================= */
-/* 👑 ADMIN sees all */
+/* 👑 ADMIN sees all, TRANSPORTER/PHARMACY see only accessible data */
 router.get(
   "/",
   authMiddleware,
-  authorizeRoles("ADMIN", "TRANSPORTER", "PHARMACY"),
+  authorize(["ADMIN", "TRANSPORTER", "PHARMACY"]),
   getSensorDatas
 );
-// router.get("/lot/:lotId", getSensorDataByLotId);
-router.get('/lot/:lotId',getSensorDataByLotId);
+
+/* ================= GET BY LOT ================= */
+/* 🔹 TRANSPORTER can only access their lot */
+router.get(
+  "/lot/:lotId",
+  authMiddleware,
+  authorize(["ADMIN", "TRANSPORTER", "PHARMACY"]),
+  getSensorDataByLotId
+);
+
 /* ================= GET ONE ================= */
+/* 🔹 TRANSPORTER can only access their own sensor data */
 router.get(
   "/:id",
   authMiddleware,
-  authorizeRoles("ADMIN", "TRANSPORTER", "PHARMACY"),
+  authorize(["ADMIN", "TRANSPORTER", "PHARMACY"]),
   getSensorData
 );
 
@@ -54,7 +61,7 @@ router.get(
 router.put(
   "/:id",
   authMiddleware,
-  authorizeRoles("ADMIN"),
+  authorize(["ADMIN"]),
   updateSensorDataValidation,
   validate,
   updateSensorDataController
@@ -65,7 +72,7 @@ router.put(
 router.delete(
   "/:id",
   authMiddleware,
-  authorizeRoles("ADMIN"),
+  authorize(["ADMIN"]),
   deleteSensorDataController
 );
 

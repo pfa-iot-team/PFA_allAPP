@@ -145,3 +145,93 @@
 .back-btn::before {/* left arrow emoji */
   font-size: 1.1rem;
 }
+.transporter-details-page {
+  display: flex;
+  gap: 16px;
+  height: 100vh; /* Make the page take full viewport height */
+}
+
+.transporter-main {
+  flex: 3; /* Give more space to main content but not huge */
+  min-width: 0; /* Allows flex items to shrink properly */
+  overflow: auto; /* scroll if content overflows */
+}
+
+.chat-panel {
+  width: 25%;
+  background-color: #ffffff;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  border-left: 1px solid #ddd;
+  overflow-y: auto;
+}
+
+.chat-panel h2 {
+  font-size: 18px;
+  font-weight: bold;
+  margin-bottom: 10px;
+}
+
+.chat-messages {
+  flex: 1;
+  overflow-y: auto;
+  margin-bottom: 10px;
+}
+
+.chat-message {
+  padding: 8px 12px;
+  border-radius: 12px;
+  margin-bottom: 8px;
+  max-width: 80%;
+}
+
+.chat-message.admin {
+  background-color: #d1fae5; /* vert clair */
+  align-self: flex-start;
+}
+
+.chat-message.transporter {
+  background-color: #bfdbfe; /* bleu clair */
+  align-self: flex-end;
+}
+
+.chat-input {
+  display: flex;
+  gap: 5px;
+}
+
+.chat-input input {
+  flex: 1;
+  padding: 8px 10px;
+  border: 1px solid #ccc;
+  border-radius: 6px;
+}
+
+.chat-input button {
+  padding: 8px 15px;
+  border: none;
+  border-radius: 6px;
+  background-color: #3b82f6;
+  color: white;
+  cursor: pointer;
+  transition: background-color 0.2s;
+}
+
+.chat-input button:hover {
+  background-color: #2563eb;
+}
+
+/* Scrollbars personnalisés (optionnel) */
+.command-list::-webkit-scrollbar,
+.command-details::-webkit-scrollbar,
+.chat-panel::-webkit-scrollbar {
+  width: 6px;
+}
+
+.command-list::-webkit-scrollbar-thumb,
+.command-details::-webkit-scrollbar-thumb,
+.chat-panel::-webkit-scrollbar-thumb {
+  background-color: #cbd5e1;
+  border-radius: 3px;
+}

@@ -1,8 +1,9 @@
 // src/pages/AdminDashboard.js
 import React, { useState, useEffect } from "react";
-import ChatPanel from "../components/ChatPanel";
+
 import TransportersPage from "../components/TransportersPage";
 import ProductsPage from "../components/ProductsPage";
+import AlertPanel from "../components/AlertPanel.js";
 import "../templates/AdminDashboard.css";
 import { io } from "socket.io-client";
 import { getAllSensorData } from "../services/api.js"; // make sure you have an endpoint to fetch all sensor data
@@ -82,7 +83,7 @@ const AdminDashboard = () => {
               <h1>Bienvenue sur PharmaTrack</h1>
               <p>Système de suivi des produits pharmaceutiques en temps réel</p>
             </section>
-
+            <AlertPanel />
             {/* STATS */}
             <div className="stats-grid">
               <div className="stat-card">
@@ -129,7 +130,7 @@ const AdminDashboard = () => {
       </main>
 
       {/* CHAT PANEL */}
-      <ChatPanel />
+      
     </div>
   );
 };

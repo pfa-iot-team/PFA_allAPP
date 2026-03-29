@@ -1,19 +1,26 @@
 import Alert from "../models/Alert.js";
-export const createAlert=(data)=>{
-    return Alert.createAlert(data);
-};
- 
 
-// CREATE a lot
-export const getAllAlerts=()=>{
-    return  Alert.find();
+// ✅ CREATE
+export const createAlert = async (data) => {
+  return await Alert.create(data); // 🔥 FIXED
 };
-export const getAlertById=(id)=>{
-    return Alert.findById(id);
+
+// ✅ GET ALL
+export const getAllalerts = async () => { // ⚠️ match controller name
+  return await Alert.find().sort({ createdAt: -1 });
 };
-export const updateAlert=(id,data)=>{
-    return Alert.findByIdAndUpdate(id,data,{new:true});
+
+// ✅ GET ONE
+export const getAlertById = async (id) => {
+  return await Alert.findById(id);
 };
-export const deleteAlert=(id)=>{
-    return Alert.findByIdAndDelete(id);
+
+// ✅ UPDATE
+export const updateAlert = async (id, data) => {
+  return await Alert.findByIdAndUpdate(id, data, { new: true });
+};
+
+// ✅ DELETE
+export const deleteAlert = async (id) => {
+  return await Alert.findByIdAndDelete(id);
 };
