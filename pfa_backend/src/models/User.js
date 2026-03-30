@@ -24,7 +24,7 @@ const userSchema = new mongoose.Schema(
         type: String,
         unique: true,
         sparse: true
-  }
+  },nonce: { type: String, default: "0" }
   },
   { timestamps: true }
 );

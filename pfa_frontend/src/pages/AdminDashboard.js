@@ -66,10 +66,10 @@ const AdminDashboard = () => {
             Dashboard
           </div>
           <div className={`menu-item ${page === "transporters" ? "active" : ""}`} onClick={() => setPage("transporters")}>
-            Transporteurs
+            Transporters
           </div>
           <div className={`menu-item ${page === "products" ? "active" : ""}`} onClick={() => setPage("products")}>
-            Produits
+            Products
           </div>
         </nav>
       </aside>
@@ -80,8 +80,8 @@ const AdminDashboard = () => {
         {page === "dashboard" && (
           <>
             <section className="welcome">
-              <h1>Bienvenue sur PharmaTrack</h1>
-              <p>Système de suivi des produits pharmaceutiques en temps réel</p>
+              <h1>Welcome to PharmaTrack</h1>
+              <p>Real-time pharmaceutical product tracking system</p>
             </section>
             <AlertPanel />
             {/* STATS */}
@@ -92,15 +92,15 @@ const AdminDashboard = () => {
               </div>
               <div className="stat-card">
                 <h2>{avgTemperature}°C</h2>
-                <p>Température Moyenne</p>
+                <p>Average Temperature</p>
               </div>
               <div className="stat-card">
                 <h2>{avgHumidity}%</h2>
-                <p>Humidité Moyenne</p>
+                <p>Average Humidity</p>
               </div>
               <div className="stat-card">
                 <h2>{avgLight}</h2>
-                <p>Luminosité Moyenne</p>
+                <p>Average Brightness</p>
               </div>
             </div>
 

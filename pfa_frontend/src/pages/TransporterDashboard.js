@@ -160,7 +160,7 @@ function TransporterDashboard() {
     <div className="dashboard">
       {/* LEFT PANEL */}
       <div className="command-list">
-        <h2>Mes Commandes</h2>
+        <h2>My Orders</h2>
         {userCommands.map(cmd => (
           <div
             key={cmd._id}
@@ -189,14 +189,14 @@ function TransporterDashboard() {
 
         {selectedCommand && (
           <div className="lots-container">
-            <h3>Commande {selectedCommand.lotId}</h3>
-            <p><strong>Pharmacie:</strong> {selectedCommand.pharmacy}</p>
-            <p><strong>Produit:</strong> {selectedCommand.product}</p>
-            <p><strong>Transporteur:</strong> {currentUser?.name}</p>
-            <p><strong>Véhicule:</strong> {selectedCommand.vehicle}</p>
-            <p><strong>Nombre d'ordres:</strong> {selectedCommand.orders}</p>
+            <h3>Order {selectedCommand.lotId}</h3>
+            <p><strong>Pharmacy:</strong> {selectedCommand.pharmacy}</p>
+            <p><strong>Product:</strong> {selectedCommand.product}</p>
+            <p><strong>transporter:</strong> {currentUser?.name}</p>
+            <p><strong>Vehicle:</strong> {selectedCommand.vehicle}</p>
+            <p><strong>Number of orders:</strong> {selectedCommand.orders}</p>
 
-            <h4>Surveillance environnementale</h4>
+            <h4>Environmental Monitoring</h4>
             <div className="charts-cards">
               <div className="sensor-card">
                 <h5>TEMPERATURE</h5>

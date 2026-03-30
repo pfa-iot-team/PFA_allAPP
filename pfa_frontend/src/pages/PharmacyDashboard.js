@@ -164,10 +164,10 @@ export default function PharmacyDashboard() {
     <div className="dashboard">
       {/* LEFT PANEL */}
       <div className="left-panel">
-        <h2>Commandes</h2>
+        <h2>Orders</h2>
 
         {commands.length === 0 ? (
-          <p>Aucune commande assignée</p>
+          <p>No command assigned</p>
         ) : (
           <div className="command-list-scroll">
             {commands.map(cmd => {
@@ -207,21 +207,21 @@ export default function PharmacyDashboard() {
       {/* CENTER PANEL */}
       <div className="center-panel full-width">
         {!selectedCommand ? (
-          <p>Aucune donnée disponible</p>
+          <p>No data available</p>
         ) : (
           <>
-            <h2>Commande #{selectedCommand._id}</h2>
-            <p><strong>Produit:</strong> {selectedCommand.product}</p>
+            <h2>Order #{selectedCommand._id}</h2>
+            <p><strong>Product:</strong> {selectedCommand.product}</p>
             <p><strong>Status:</strong> <span className={`status ${selectedCommand.status.replace(" ", "-")}`}>{selectedCommand.status}</span></p>
 
             {/* ✅ FIXED transporter display */}
             <p>
-              <strong>Transporteur:</strong>{" "}
+              <strong>transporter:</strong>{" "}
               {transporter?.name || "Transporteur inconnu"}
             </p>
 
-            <p><strong>Véhicule:</strong> {selectedCommand.vehicle}</p>
-            <p><strong>Nombre d'ordres:</strong> {selectedCommand.orders}</p>
+            <p><strong>Vehicle:</strong> {selectedCommand.vehicle}</p>
+            <p><strong>Number of orders:</strong> {selectedCommand.orders}</p>
 
             <div className="map-container">
               <MapContainer center={currentPosition} zoom={12} style={{ height: "400px", width: "100%" }}>
@@ -232,7 +232,7 @@ export default function PharmacyDashboard() {
 
                 {positions.length > 0 && (
                   <Marker position={currentPosition} icon={PinIcon}>
-                    <Popup>Position actuelle</Popup>
+                    <Popup>Current position</Popup>
                   </Marker>
                 )}
 
@@ -245,7 +245,7 @@ export default function PharmacyDashboard() {
             </div>
 
             <div className="environment-monitoring">
-              <h2>Surveillance Environnementale</h2>
+              <h2>Environmental Monitoring</h2>
 
               <div className="charts-cards">
                 {["temperature", "humidity", "light"].map(sensor => {
@@ -299,7 +299,7 @@ export default function PharmacyDashboard() {
                       />
 
                       <div className="live-value">
-                        Dernière valeur: {lastValue} {unitMap[sensor]}
+                        Last value: {lastValue} {unitMap[sensor]}
                       </div>
                     </div>
                   );

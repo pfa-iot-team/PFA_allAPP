@@ -34,7 +34,7 @@ const TransportersPage = () => {
 
   return (
     <div className="transporters-page">
-      <h2>Suivez vos transporteurs et leurs cargaisons pharmaceutiques</h2>
+      <h2>Track your carriers and their pharmaceutical shipments</h2>
 
       {mockCommands.map((cmd) => {
         // Find transporter for each command
@@ -46,15 +46,15 @@ const TransportersPage = () => {
           <div key={cmd._id} className="transporter-card">
             <h3>{currentUser?.name || "Transporteur"}</h3>
             <p>{cmd.vehicle}</p>
-            <p><b>En transport</b></p>
+            <p><b>In transport</b></p>
             <p>{cmd.route}</p>
-            <p>{cmd.orders} commandes en cours</p>
+            <p>{cmd.orders} current orders</p>
 
             <button
               className="back-btn"
               onClick={() => setSelected(cmd)}
             >
-              Voir les détails
+              View details
             </button>
           </div>
         );

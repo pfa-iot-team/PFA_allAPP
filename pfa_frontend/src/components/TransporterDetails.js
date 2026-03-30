@@ -111,12 +111,12 @@ const TransporterDetails = ({ transporter, goBack }) => {
       {/* Left/Main content */}
       <div className="transporter-main">
         <button onClick={goBack} className="back-btn">
-          Retour
+          Back
         </button>
         <h2>{currentUser?.name || "Transporteur"}</h2>
-        <p>📦 <b>Commandes </b>: {transporter.orders}</p>
-        <p>💊 <b>Produit:</b> {transporter.product}</p>
-        <p>🏥 <b>Pharmacie:</b> {transporter.pharmacy}</p>
+        <p>📦 <b>Orders </b>: {transporter.orders}</p>
+        <p>💊 <b>Product:</b> {transporter.product}</p>
+        <p>🏥 <b>Pharmacy:</b> {transporter.pharmacy}</p>
         <p>
           <b>📊 Status:</b>
           {transporter.status === "En cours" && " 🚚 En cours"}
@@ -125,12 +125,12 @@ const TransporterDetails = ({ transporter, goBack }) => {
         </p>
 
         {/* Map */}
-        <h3>Position en temps réel</h3>
+        <h3>Real-time position</h3>
         <MapContainer center={currentPosition} zoom={10} style={{ height: "300px", width: "100%" }}>
           <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
           {positions.length > 0 && (
             <Marker position={currentPosition} icon={PinIcon}>
-              <Popup>Position actuelle</Popup>
+              <Popup>Current position</Popup>
             </Marker>
           )}
           {positions.length > 1 && <Polyline positions={positions} color="blue" />}
@@ -138,22 +138,22 @@ const TransporterDetails = ({ transporter, goBack }) => {
         </MapContainer>
 
         {/* Charts */}
-        <h4>Surveillance environnementale</h4>
+        <h4>Environmental Monitoring</h4>
                     <div className="charts-cards">
                       <div className="sensor-card">
                         <h5>TEMPERATURE</h5>
                         <Line data={tempData} options={{ responsive: true, plugins: { legend: { display: false } } }} />
-                        <div className="live-value">Dernière valeur: {temperature.slice(-1)[0]}</div>
+                        <div className="live-value">Last value: {temperature.slice(-1)[0]}</div>
                       </div>
                       <div className="sensor-card">
                         <h5>HUMIDITY</h5>
                         <Line data={humidityData} options={{ responsive: true, plugins: { legend: { display: false } } }} />
-                        <div className="live-value">Dernière valeur: {humidity.slice(-1)[0]}</div>
+                        <div className="live-value">Last value: {humidity.slice(-1)[0]}</div>
                       </div>
                       <div className="sensor-card">
                         <h5>LIGHT</h5>
                         <Line data={lightData} options={{ responsive: true, plugins: { legend: { display: false } } }} />
-                        <div className="live-value">Dernière valeur: {light.slice(-1)[0]}</div>
+                        <div className="live-value">Last value: {light.slice(-1)[0]}</div>
                       </div>
                     </div>
       </div>
