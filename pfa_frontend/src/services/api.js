@@ -40,8 +40,21 @@ export const getLotProducts = async (lotId) => {
     return [];
   }
 };
-export const getLotSeuil = async (lotproductsId) => {
-  const res = await axios.get(`/api/seuil/lot/${lotproductsId}`);
-  return res.data;
+// Get global seuils per product for a lotProducts
+// api.js
+export const getGlobalSeuilByLotProducts = async (lotProductsId) => {
+  try {
+    const res = await api.get(`/seuils/global-seuil/${lotProductsId}`);
+    const data = res.data;
+
+    // Ensure consistent structure: { perProduct: {}, global: {} }
+    return {
+      perProduct: data,      // the per-product thresholds
+      global: data.global || {} // global thresholds (if backend returns)
+    };
+  } catch (err) {
+    console.error("Error fetching global seuil:", err);
+    return { perProduct: {}, global: {} }; // fallback to empty object
+  }
 };
 export default api;

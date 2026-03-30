@@ -1,24 +1,15 @@
-// src/pages/TransporterDetails.js
 import React, { useState, useEffect } from "react";
 import ChatPanel from "../components/ChatPanel";
-import { getSensorData, getUsers, getLotProducts,getLotSeuil  } from "../services/api.js";
+import {
+  getSensorData,
+  getUsers,
+  getLotProducts,
+  getGlobalSeuilByLotProducts,
+} from "../services/api.js";
 import "../templates/Transporters.css";
-import {
-  MapContainer,
-  TileLayer,
-  Marker,
-  Popup,
-  Polyline,
-  useMap,
-} from "react-leaflet";
+import { MapContainer, TileLayer, Marker, Popup, Polyline, useMap } from "react-leaflet";
 import { Line } from "react-chartjs-2";
-import {
-  Chart as ChartJS,
-  LineElement,
-  CategoryScale,
-  LinearScale,
-  PointElement,
-} from "chart.js";
+import { Chart as ChartJS, LineElement, CategoryScale, LinearScale, PointElement } from "chart.js";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 
@@ -45,9 +36,7 @@ const PinIcon = new L.DivIcon({
 function RecenterMap({ lat, lng }) {
   const map = useMap();
   useEffect(() => {
-    if (lat != null && lng != null) {
-      map.setView([lat, lng]);
-    }
+    if (lat != null && lng != null) map.setView([lat, lng]);
   }, [lat, lng, map]);
   return null;
 }
@@ -56,62 +45,61 @@ const TransporterDetails = ({ transporter, goBack }) => {
   const [sensorData, setSensorData] = useState([]);
   const [users, setUsers] = useState([]);
   const [productsList, setProductsList] = useState([]);
+  const [seuils, setSeuils] = useState({ perProduct: {}, global: {} });
 
   // Get users
   useEffect(() => {
-    const fetchUsers = async () => {
-      try {
-        const res = await getUsers();
-        setUsers(res.data);
-      } catch (err) {
-        console.error("Error fetching users:", err);
-      }
-    };
-    fetchUsers();
+    getUsers()
+      .then(res => setUsers(res.data))
+      .catch(err => console.error("Error fetching users:", err));
   }, []);
 
-  const currentUser = users.find((u) => u._id === transporter?.transporterId);
+  const currentUser = users.find(u => u._id === transporter?.transporterId);
 
   // --- Fetch sensor data ---
   useEffect(() => {
     if (!transporter?.lotId) return;
-
-    const fetchData = async () => {
-      try {
-        const res = await getSensorData(transporter.lotId);
+    getSensorData(transporter.lotId)
+      .then(res => {
         const filtered = (Array.isArray(res.data) ? res.data : []).filter(
-          (d) => d.value?.gps && !isNaN(d.value.gps.lat) && !isNaN(d.value.gps.lng)
+          d => d.value?.gps && !isNaN(d.value.gps.lat) && !isNaN(d.value.gps.lng)
         );
         setSensorData(filtered);
-      } catch (err) {
+      })
+      .catch(err => {
         console.error("Error fetching sensor data:", err);
         setSensorData([]);
-      }
-    };
-    fetchData();
+      });
   }, [transporter?.lotId]);
 
-  // --- Fetch products using lotproducts ID ---
+  // --- Fetch products ---
   useEffect(() => {
     if (!transporter?.lotproducts) return;
-    const fetchProducts = async () => {
-      const list = await getLotProducts(transporter.lotproducts); // ✅ uses token-aware api
-      setProductsList(list);
-    };
-    fetchProducts();
+    getLotProducts(transporter.lotproducts)
+      .then(list => setProductsList(list))
+      .catch(err => console.error("Error fetching products:", err));
   }, [transporter?.lotproducts]);
 
-  const positions = sensorData.map((d) => [Number(d.value.gps.lat), Number(d.value.gps.lng)]);
+  // --- Fetch seuils for lotProducts (per-product + global) ---
+  useEffect(() => {
+    if (!transporter?.lotproducts) return;
+    getGlobalSeuilByLotProducts(transporter.lotproducts)
+      .then(data => setSeuils(data))
+      .catch(err => console.error("Error fetching seuils:", err));
+  }, [transporter?.lotproducts]);
+
+  // Map positions
+  const positions = sensorData.map(d => [Number(d.value.gps.lat), Number(d.value.gps.lng)]);
   const currentPosition =
     positions.length > 0
       ? positions[positions.length - 1]
       : [transporter.route?.start?.lat || 36.8065, transporter.route?.start?.lng || 10.1815];
 
   // Chart data
-  const labels = sensorData.map((d) => new Date(d.createdAt).toLocaleTimeString());
-  const temperature = sensorData.map((d) => Number(d.value?.temperature) || 0);
-  const humidity = sensorData.map((d) => Number(d.value?.humidity) || 0);
-  const light = sensorData.map((d) => Number(d.value?.light) || 0);
+  const labels = sensorData.map(d => new Date(d.createdAt).toLocaleTimeString());
+  const temperature = sensorData.map(d => Number(d.value?.temperature) || 0);
+  const humidity = sensorData.map(d => Number(d.value?.humidity) || 0);
+  const light = sensorData.map(d => Number(d.value?.light) || 0);
 
   const tempData = { labels, datasets: [{ label: "Température °C", data: temperature, borderColor: "red" }] };
   const humidityData = { labels, datasets: [{ label: "Humidité %", data: humidity, borderColor: "blue" }] };
@@ -120,21 +108,35 @@ const TransporterDetails = ({ transporter, goBack }) => {
   return (
     <div className="transporter-details-page">
       <div className="transporter-main">
-        <button onClick={goBack} className="back-btn">
-          Back
-        </button>
+        <button onClick={goBack} className="back-btn">Back</button>
         <h2>{currentUser?.name || "Transporteur"}</h2>
-        <p>📦 <b>Orders </b>: {transporter.orders}</p>
+        <p>📦 <b>Orders:</b> {transporter.orders}</p>
 
         <div>
           💊 <b>Products:</b>
           <ul>
-            {productsList.map((p) => (
+            {productsList.map(p => (
               <li key={p.productId}>
                 {p.name} (Qty: {p.quantity})
+                {seuils.perProduct[p.productId] && (
+                  <div className="seuils-values">
+                    <small>🌡 Temp: {seuils.perProduct[p.productId].TempLow}°C - {seuils.perProduct[p.productId].TempHigh}°C</small><br/>
+                    <small>💧 Hum: {seuils.perProduct[p.productId].HumLow}% - {seuils.perProduct[p.productId].HumHigh}%</small><br/>
+                    <small>💡 Light: {seuils.perProduct[p.productId].LightLow} - {seuils.perProduct[p.productId].LightHigh}</small>
+                  </div>
+                )}
               </li>
             ))}
           </ul>
+          {/* Global thresholds */}
+          {seuils.global && (
+            <div className="global-seuils">
+              <b>Global thresholds for this lot:</b><br/>
+              🌡 Temp: {seuils.global.TempLow}°C - {seuils.global.TempHigh}°C<br/>
+              💧 Hum: {seuils.global.HumLow}% - {seuils.global.HumHigh}%<br/>
+              💡 Light: {seuils.global.LightLow} - {seuils.global.LightHigh}
+            </div>
+          )}
         </div>
 
         <p>🏥 <b>Pharmacy:</b> {transporter.pharmacy}</p>
@@ -149,11 +151,7 @@ const TransporterDetails = ({ transporter, goBack }) => {
         <h3>Real-time position</h3>
         <MapContainer center={currentPosition} zoom={10} style={{ height: "300px", width: "100%" }}>
           <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
-          {positions.length > 0 && (
-            <Marker position={currentPosition} icon={PinIcon}>
-              <Popup>Current position</Popup>
-            </Marker>
-          )}
+          {positions.length > 0 && <Marker position={currentPosition} icon={PinIcon}><Popup>Current position</Popup></Marker>}
           {positions.length > 1 && <Polyline positions={positions} color="blue" />}
           <RecenterMap lat={currentPosition[0]} lng={currentPosition[1]} />
         </MapContainer>
