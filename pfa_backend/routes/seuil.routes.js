@@ -6,7 +6,8 @@ import {
   getSeuils,
   getSeuil,
   updateSeuilController,
-  deleteSeuilController
+  deleteSeuilController,
+  getGlobalSeuilByLotProducts
 } from "../src/controllers/seuil.controller.js";
 import{
   createSeuilValidation,
@@ -18,4 +19,5 @@ router.get("/",authMiddleware,getSeuils);
 router.get("/:id",authMiddleware,getSeuil);
 router.put("/:id",authMiddleware,updateSeuilValidation,validate,updateSeuilController);
 router.delete("/:id",authMiddleware,deleteSeuilController);
+router.get("/lot/:lotId", getGlobalSeuilByLotProducts);
 export default router;

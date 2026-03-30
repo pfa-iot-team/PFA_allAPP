@@ -1,7 +1,7 @@
 // src/pages/TransporterDetails.js
 import React, { useState, useEffect } from "react";
 import ChatPanel from "../components/ChatPanel";
-import { getSensorData, getUsers } from "../services/api.js";
+import { getSensorData, getUsers, getLotProducts,getLotSeuil  } from "../services/api.js";
 import "../templates/Transporters.css";
 import {
   MapContainer,
@@ -55,6 +55,7 @@ function RecenterMap({ lat, lng }) {
 const TransporterDetails = ({ transporter, goBack }) => {
   const [sensorData, setSensorData] = useState([]);
   const [users, setUsers] = useState([]);
+  const [productsList, setProductsList] = useState([]);
 
   // Get users
   useEffect(() => {
@@ -71,7 +72,7 @@ const TransporterDetails = ({ transporter, goBack }) => {
 
   const currentUser = users.find((u) => u._id === transporter?.transporterId);
 
-  // Sensor data
+  // --- Fetch sensor data ---
   useEffect(() => {
     if (!transporter?.lotId) return;
 
@@ -89,6 +90,16 @@ const TransporterDetails = ({ transporter, goBack }) => {
     };
     fetchData();
   }, [transporter?.lotId]);
+
+  // --- Fetch products using lotproducts ID ---
+  useEffect(() => {
+    if (!transporter?.lotproducts) return;
+    const fetchProducts = async () => {
+      const list = await getLotProducts(transporter.lotproducts); // ✅ uses token-aware api
+      setProductsList(list);
+    };
+    fetchProducts();
+  }, [transporter?.lotproducts]);
 
   const positions = sensorData.map((d) => [Number(d.value.gps.lat), Number(d.value.gps.lng)]);
   const currentPosition =
@@ -108,14 +119,24 @@ const TransporterDetails = ({ transporter, goBack }) => {
 
   return (
     <div className="transporter-details-page">
-      {/* Left/Main content */}
       <div className="transporter-main">
         <button onClick={goBack} className="back-btn">
           Back
         </button>
         <h2>{currentUser?.name || "Transporteur"}</h2>
         <p>📦 <b>Orders </b>: {transporter.orders}</p>
-        <p>💊 <b>Product:</b> {transporter.product}</p>
+
+        <div>
+          💊 <b>Products:</b>
+          <ul>
+            {productsList.map((p) => (
+              <li key={p.productId}>
+                {p.name} (Qty: {p.quantity})
+              </li>
+            ))}
+          </ul>
+        </div>
+
         <p>🏥 <b>Pharmacy:</b> {transporter.pharmacy}</p>
         <p>
           <b>📊 Status:</b>
@@ -139,27 +160,27 @@ const TransporterDetails = ({ transporter, goBack }) => {
 
         {/* Charts */}
         <h4>Environmental Monitoring</h4>
-                    <div className="charts-cards">
-                      <div className="sensor-card">
-                        <h5>TEMPERATURE</h5>
-                        <Line data={tempData} options={{ responsive: true, plugins: { legend: { display: false } } }} />
-                        <div className="live-value">Last value: {temperature.slice(-1)[0]}</div>
-                      </div>
-                      <div className="sensor-card">
-                        <h5>HUMIDITY</h5>
-                        <Line data={humidityData} options={{ responsive: true, plugins: { legend: { display: false } } }} />
-                        <div className="live-value">Last value: {humidity.slice(-1)[0]}</div>
-                      </div>
-                      <div className="sensor-card">
-                        <h5>LIGHT</h5>
-                        <Line data={lightData} options={{ responsive: true, plugins: { legend: { display: false } } }} />
-                        <div className="live-value">Last value: {light.slice(-1)[0]}</div>
-                      </div>
-                    </div>
+        <div className="charts-cards">
+          <div className="sensor-card">
+            <h5>TEMPERATURE</h5>
+            <Line data={tempData} options={{ responsive: true, plugins: { legend: { display: false } } }} />
+            <div className="live-value">Last value: {temperature.slice(-1)[0]}</div>
+          </div>
+          <div className="sensor-card">
+            <h5>HUMIDITY</h5>
+            <Line data={humidityData} options={{ responsive: true, plugins: { legend: { display: false } } }} />
+            <div className="live-value">Last value: {humidity.slice(-1)[0]}</div>
+          </div>
+          <div className="sensor-card">
+            <h5>LIGHT</h5>
+            <Line data={lightData} options={{ responsive: true, plugins: { legend: { display: false } } }} />
+            <div className="live-value">Last value: {light.slice(-1)[0]}</div>
+          </div>
+        </div>
       </div>
 
-      {/* ✅ FIXED CHAT (ONLY THIS LINE CHANGED) */}
-        <ChatPanel transporterId={transporter.transporterId} />
+      {/* Chat Panel */}
+      <ChatPanel transporterId={transporter.transporterId} />
     </div>
   );
 };

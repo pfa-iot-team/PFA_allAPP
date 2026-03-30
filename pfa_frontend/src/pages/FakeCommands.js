@@ -3,7 +3,7 @@ const mockCommands = [
   {
     _id: "CMD-001",
     lotId: "1",
-    product: "Paracetamol",
+    lotproducts: "69caa514a03aa558f47cd5aa",
     pharmacy: "Central Pharmacy",
     status: "In progress",
     from: "Warehouse",
@@ -17,7 +17,7 @@ const mockCommands = [
   {
     _id: "ESP32_001",
     lotId: "2",
-    product: "Ibuprofen",
+    lotproducts: "69caa648a03aa558f47cd5ab",
     pharmacy: "Lafayette Pharmacy",
     status: "anomaly",
     from: "Warehouse",
@@ -31,7 +31,7 @@ const mockCommands = [
   {
     _id: "CMD-003",
     lotId: "ESP32_001",
-    product: "Aspirine",
+    lotproducts: "69caaaf79406ffc76ee6aa01",
     pharmacy: "Medical Pharmacy",
     status: "delivered",
     from: "Warehouse",

@@ -8,7 +8,8 @@ import "../templates/DashboardTransporter.css";
 import mockCommands from "./FakeCommands.js";
 import { io } from "socket.io-client";
 import { getSensorData, getUsers } from "../services/api.js";
-import { jwtDecode } from "jwt-decode";
+import {jwtDecode} from "jwt-decode";
+import api from "../services/api.js"; // ✅ Use axios instance with token
 
 import {
   Chart as ChartJS,
@@ -20,6 +21,7 @@ import {
 
 ChartJS.register(LineElement, CategoryScale, LinearScale, PointElement);
 
+// Leaflet default icon fix
 delete L.Icon.Default.prototype._getIconUrl;
 L.Icon.Default.mergeOptions({
   iconRetinaUrl: require("leaflet/dist/images/marker-icon-2x.png"),
@@ -27,6 +29,7 @@ L.Icon.Default.mergeOptions({
   shadowUrl: require("leaflet/dist/images/marker-shadow.png"),
 });
 
+// Custom pin
 const PinIcon = new L.DivIcon({
   html: "📍",
   className: "custom-pin",
@@ -34,6 +37,7 @@ const PinIcon = new L.DivIcon({
   iconAnchor: [15, 30],
 });
 
+// Recenter map
 function RecenterMap({ lat, lng }) {
   const map = useMap();
   useEffect(() => {
@@ -41,6 +45,33 @@ function RecenterMap({ lat, lng }) {
   }, [lat, lng, map]);
   return null;
 }
+
+// --- Fetch lot products ---
+const getLotProducts = async (lotId) => {
+  if (!lotId) return [];
+  try {
+    const res = await api.get(`/lots/${lotId}`);
+    const productsList = await Promise.all(
+      (res.data.products || []).map(async (p) => {
+        try {
+          // Check if product is populated or fetch separately
+          if (p.productId?.name) {
+            return { productId: p.productId._id, name: p.productId.name, quantity: p.quantity };
+          } else {
+            const prodRes = await api.get(`/products/${p.productId}`);
+            return { productId: p.productId, name: prodRes.data.name, quantity: p.quantity };
+          }
+        } catch {
+          return { productId: p.productId, name: "Unknown", quantity: p.quantity };
+        }
+      })
+    );
+    return productsList;
+  } catch (err) {
+    console.error("Error fetching lot products:", err);
+    return [];
+  }
+};
 
 function TransporterDashboard() {
   const defaultPosition = useMemo(() => [36.8065, 10.1815], []);
@@ -52,8 +83,9 @@ function TransporterDashboard() {
   const [chatMessages, setChatMessages] = useState([]);
   const [socket, setSocket] = useState(null);
   const [userId, setUserId] = useState(null);
+  const [productsList, setProductsList] = useState([]);
 
-  // ✅ Get userId
+  // Get userId from token
   useEffect(() => {
     const token = localStorage.getItem("token");
     if (token) {
@@ -62,7 +94,7 @@ function TransporterDashboard() {
     }
   }, []);
 
-  // ✅ Filter commands
+  // Filter commands for this user
   useEffect(() => {
     if (userId) {
       const filtered = allCommands.filter(cmd => cmd.transporterId === userId);
@@ -71,7 +103,7 @@ function TransporterDashboard() {
     }
   }, [userId, allCommands]);
 
-  // ✅ Socket + data
+  // Fetch sensor data + setup socket
   useEffect(() => {
     if (!selectedCommand) return;
 
@@ -91,15 +123,11 @@ function TransporterDashboard() {
     };
     fetchInitialData();
 
-    // ✅ FIXED SOCKET CONFIG
     const sock = io("http://localhost:5000", {
       auth: { token },
-      transports: ["websocket"] // ✅ FIX WARNING
+      transports: ["websocket"]
     });
-
     setSocket(sock);
-
-    // ✅ JOIN ROOM (CRITICAL FIX)
     sock.emit("joinRoom", selectedCommand.transporterId);
 
     sock.on("sensorUpdate", (newData) => {
@@ -115,39 +143,34 @@ function TransporterDashboard() {
     return () => sock.disconnect();
   }, [selectedCommand]);
 
-  // ✅ Users
+  // Fetch users
   useEffect(() => {
     const fetchUsers = async () => {
       try {
-        const token = localStorage.getItem("token");
-        const res = await getUsers(token);
+        const res = await getUsers();
         setUsers(res.data);
       } catch {}
     };
     fetchUsers();
   }, []);
 
+  // Fetch lot products for selected command
+  useEffect(() => {
+    if (!selectedCommand?.lotproducts) return;
+    const fetchProducts = async () => {
+      const list = await getLotProducts(selectedCommand.lotproducts);
+      setProductsList(list);
+    };
+    fetchProducts();
+  }, [selectedCommand]);
+
   const currentUser = users.find(u => u._id === selectedCommand?.transporterId);
 
-  // ✅ SEND MESSAGE FIX
-  const handleSendMessage = (e) => {
-    e.preventDefault();
-    const input = e.target.elements.message;
-
-    if (input.value.trim() && socket) {
-      socket.emit("chatMessage", {
-        roomId: selectedCommand.transporterId, // ✅ REQUIRED
-        message: input.value
-      });
-
-      input.value = "";
-    }
-  };
-
-  // --- Map data ---
+  // Map positions
   const positions = sensorData.map(d => [Number(d.value.gps.lat), Number(d.value.gps.lng)]);
   const currentPosition = positions.length > 0 ? positions[positions.length - 1] : defaultPosition;
 
+  // Charts
   const temperature = sensorData.map(d => Number(d.value?.temperature) || 0);
   const humidity = sensorData.map(d => Number(d.value?.humidity) || 0);
   const light = sensorData.map(d => Number(d.value?.light) || 0);
@@ -155,6 +178,19 @@ function TransporterDashboard() {
   const tempData = { labels: positions.map((_, i) => i + 1), datasets: [{ data: temperature, borderColor: "red" }] };
   const humidityData = { labels: positions.map((_, i) => i + 1), datasets: [{ data: humidity, borderColor: "blue" }] };
   const lightData = { labels: positions.map((_, i) => i + 1), datasets: [{ data: light, borderColor: "green" }] };
+
+  // Send chat
+  const handleSendMessage = (e) => {
+    e.preventDefault();
+    const input = e.target.elements.message;
+    if (input.value.trim() && socket) {
+      socket.emit("chatMessage", {
+        roomId: selectedCommand.transporterId,
+        message: input.value
+      });
+      input.value = "";
+    }
+  };
 
   return (
     <div className="dashboard">
@@ -168,11 +204,11 @@ function TransporterDashboard() {
             onClick={() => {
               setSelectedCommand(cmd);
               setSensorData([]);
-              setChatMessages([]); // ✅ reset chat
+              setChatMessages([]);
             }}
           >
-            <h3>{cmd.product}</h3>
-            <p>{cmd.pharmacy}</p>
+            <h3>Order {cmd.lotId}</h3>
+            <p>Pharmacy: {cmd.pharmacy}</p>
             <span className={`status ${cmd.status}`}>{cmd.status}</span>
           </div>
         ))}
@@ -191,27 +227,35 @@ function TransporterDashboard() {
           <div className="lots-container">
             <h3>Order {selectedCommand.lotId}</h3>
             <p><strong>Pharmacy:</strong> {selectedCommand.pharmacy}</p>
-            <p><strong>Product:</strong> {selectedCommand.product}</p>
-            <p><strong>transporter:</strong> {currentUser?.name}</p>
+            <p><strong>Transporter:</strong> {currentUser?.name}</p>
             <p><strong>Vehicle:</strong> {selectedCommand.vehicle}</p>
             <p><strong>Number of orders:</strong> {selectedCommand.orders}</p>
+
+            <div>
+              <strong>Products:</strong>
+              <ul>
+                {productsList.map(p => (
+                  <li key={p.productId}>{p.name} (Qty: {p.quantity})</li>
+                ))}
+              </ul>
+            </div>
 
             <h4>Environmental Monitoring</h4>
             <div className="charts-cards">
               <div className="sensor-card">
                 <h5>TEMPERATURE</h5>
                 <Line data={tempData} options={{ responsive: true, plugins: { legend: { display: false } } }} />
-                <div className="live-value">Dernière valeur: {temperature.slice(-1)[0]}</div>
+                <div className="live-value">Last value: {temperature.slice(-1)[0]}</div>
               </div>
               <div className="sensor-card">
                 <h5>HUMIDITY</h5>
                 <Line data={humidityData} options={{ responsive: true, plugins: { legend: { display: false } } }} />
-                <div className="live-value">Dernière valeur: {humidity.slice(-1)[0]}</div>
+                <div className="live-value">Last value: {humidity.slice(-1)[0]}</div>
               </div>
               <div className="sensor-card">
                 <h5>LIGHT</h5>
                 <Line data={lightData} options={{ responsive: true, plugins: { legend: { display: false } } }} />
-                <div className="live-value">Dernière valeur: {light.slice(-1)[0]}</div>
+                <div className="live-value">Last value: {light.slice(-1)[0]}</div>
               </div>
             </div>
           </div>
@@ -221,15 +265,13 @@ function TransporterDashboard() {
       {/* RIGHT CHAT */}
       <div className="chat-panel">
         <h2>Chat Admin</h2>
-
         <div className="chat-messages">
           {chatMessages.map((msg, idx) => (
-            <div key={idx} className={`chat-messages ${msg.sender}`}>
+            <div key={idx} className={`chat-message ${msg.sender}`}>
               {msg.sender}: {msg.message}
             </div>
           ))}
         </div>
-
         <form onSubmit={handleSendMessage}>
           <input name="message" placeholder="Écrire..." />
           <button type="submit">Envoyer</button>
