@@ -25,13 +25,16 @@
 .login-page {
   min-height: 100vh;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
+  gap: 24px;
   background: linear-gradient(135deg, #0077cc, #00aaff);
   color: var(--text);
   font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
   overflow: hidden;
   position: relative;
+  padding: 20px;
 }
 
 /* Optional: floating circles in background */
@@ -65,10 +68,10 @@
   position: relative;
   z-index: 1;
   width: 100%;
-  max-width: 400px;
+  max-width: 420px;
   background: var(--card);
   border-radius: var(--radius);
-  padding: 30px 24px;
+  padding: 40px 32px;
   box-shadow: 0 12px 25px rgba(0,0,0,0.12);
   border: 1px solid var(--border);
   transition: transform 0.3s ease, box-shadow 0.3s ease;
@@ -80,8 +83,8 @@
 }
 
 .login-card h2 {
-  margin-bottom: 24px;
-  font-size: 24px;
+  margin-bottom: 28px;
+  font-size: 28px;
   font-weight: 600;
   text-align: center;
   color: var(--primary);
@@ -94,13 +97,18 @@
 }
 
 .login-input {
-  padding: 12px 14px;
+  padding: 14px 16px;
   border-radius: 10px;
   border: 1px solid var(--border);
   background: var(--input-bg);
   font-size: 15px;
   outline: none;
   transition: border 0.3s, box-shadow 0.3s;
+  color: var(--text);
+}
+
+.login-input::placeholder {
+  color: var(--muted);
 }
 
 .login-input:focus {
@@ -109,8 +117,8 @@
 }
 
 .login-button {
-  margin-top: 12px;
-  padding: 12px;
+  margin-top: 8px;
+  padding: 14px 20px;
   border-radius: 10px;
   border: none;
   background: var(--primary);
@@ -118,7 +126,8 @@
   font-size: 16px;
   font-weight: 600;
   cursor: pointer;
-  transition: transform 0.2s ease, box-shadow 0.2s ease;
+  transition: transform 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+  white-space: nowrap;
 }
 
 .login-button:hover {
@@ -127,19 +136,58 @@
   background: #005fa3; /* darker blue on hover */
 }
 
-.login-footer {
-  margin-top: 16px;
+.login-button:active {
+  transform: translateY(0);
+}
+
+/* MetaMask button styling */
+.login-page > .login-button {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: 420px;
+  padding: 16px 24px;
+  background: #f6851b; /* MetaMask orange */
+  font-size: 16px;
+  box-shadow: 0 8px 20px rgba(246, 133, 27, 0.3);
+}
+
+.login-page > .login-button:hover {
+  background: #e2761b;
+  box-shadow: 0 10px 25px rgba(246, 133, 27, 0.4);
+}
+
+.register-footer {
+  margin-top: 20px;
   text-align: center;
   font-size: 14px;
   color: var(--muted);
 }
 
-.login-footer a {
+.register-link {
   color: var(--primary);
+  font-weight: 600;
+  cursor: pointer;
   text-decoration: none;
-  font-weight: 500;
+  transition: color 0.2s ease;
 }
 
-.login-footer a:hover {
+.register-link:hover {
   text-decoration: underline;
+  color: #005fa3;
+}
+
+/* Responsive design */
+@media (max-width: 480px) {
+  .login-card {
+    padding: 30px 24px;
+  }
+  
+  .login-card h2 {
+    font-size: 24px;
+  }
+  
+  .login-page {
+    padding: 16px;
+  }
 }

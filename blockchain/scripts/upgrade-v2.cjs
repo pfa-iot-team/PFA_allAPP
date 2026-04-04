@@ -9,6 +9,7 @@ async function main() {
     proxyAddress,
     SensorDataV2,
     {
+      kind: "uups",
       unsafeAllow: ["missing-initializer-call"],
     }
   );

@@ -1,21 +1,73 @@
-import {body} from"express-validator";
-export const createAlertValidation=[
-    body("lot")
+import { body } from "express-validator";
+
+// ✅ CREATE ALERT VALIDATION
+export const createAlertValidation = [
+  body("lot")
     .notEmpty()
-    .withMessage("lot is requird"),
-    body("type")
+    .withMessage("lot is required"),
+
+  body("type")
     .notEmpty()
-    .withMessage("Type is required"),
-    body("status")
+    .isIn([
+      "TEMP_HIGH",
+      "TEMP_LOW",
+      "HUM_HIGH",
+      "HUM_LOW",
+      "LIGHT_HIGH",
+      "LIGHT_LOW",
+      "GPS_ANOMALY"
+    ])
+    .withMessage("Invalid alert type"),
+
+  body("value")
     .notEmpty()
-    .withMessage("esp32Id is required"),
-    body("blockchainHash")
+    .isNumeric()
+    .withMessage("value must be a number"),
+
+  body("threshold")
     .notEmpty()
-    .withMessage("blockchainHash is required")
+    .isNumeric()
+    .withMessage("threshold must be a number"),
+
+  // ✅ OPTIONAL fields
+  body("status")
+    .optional()
+    .isIn(["OPEN", "ACKNOWLEDGED", "RESOLVED"]),
+
+  body("blockchainHash")
+    .optional()
+    .isString()
 ];
-export const updateAlertValidation=[
-    body("lot").optional().notEmpty(),
-    body("type").optional().notEmpty(),
-    body("status").optional().notEmpty(),
-    body("blockchainHash").optional().notEmpty()
+
+// ✅ UPDATE ALERT VALIDATION
+export const updateAlertValidation = [
+  body("lot").optional().notEmpty(),
+
+  body("type")
+    .optional()
+    .isIn([
+      "TEMP_HIGH",
+      "TEMP_LOW",
+      "HUM_HIGH",
+      "HUM_LOW",
+      "LIGHT_HIGH",
+      "LIGHT_LOW",
+      "GPS_ANOMALY"
+    ]),
+
+  body("value")
+    .optional()
+    .isNumeric(),
+
+  body("threshold")
+    .optional()
+    .isNumeric(),
+
+  body("status")
+    .optional()
+    .isIn(["OPEN", "ACKNOWLEDGED", "RESOLVED"]),
+
+  body("blockchainHash")
+    .optional()
+    .isString()
 ];

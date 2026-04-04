@@ -1,68 +1,140 @@
-import * as alertService from "../services/alert.service.js";
+import Alert from "../models/Alert.js";
+import Lot from "../models/Lot.js";
+import mongoose from "mongoose";
 
-// CREATE
+// ✅ CREATE ALERT - Simple, no blockchain
 export const createAlert = async (req, res) => {
   try {
-    const alert = await alertService.createAlert(req.body);
-    res.status(201).json(alert);
+    const { lot, type, value, threshold, esp32Id } = req.body;
+
+    console.log("📝 Creating alert:", { lot, type, value, threshold });
+
+    // Validate lot exists
+    let lotDoc;
+    try {
+      lotDoc = await Lot.findById(lot);
+    } catch (err) {
+      lotDoc = await Lot.findOne({ customId: lot });
+    }
+
+    if (!lotDoc) {
+      console.error("❌ Lot not found:", lot);
+      return res.status(404).json({ error: "Lot not found" });
+    }
+
+    // Create alert
+    const alert = new Alert({
+      lot: lotDoc._id,
+      type,
+      value: Number(value),
+      threshold: Number(threshold),
+      status: "OPEN",
+      esp32Id: esp32Id || "UNKNOWN",
+    });
+
+    await alert.save();
+
+    console.log("✅ Alert saved to MongoDB:", alert._id);
+
+    res.status(201).json({
+      success: true,
+      message: "Alert created",
+      alert: alert,
+    });
   } catch (err) {
-    console.error("❌ createAlert error:", err.message);
-    res.status(500).json({ message: err.message });
+    console.error("❌ Error creating alert:", err);
+    res.status(500).json({ error: err.message });
   }
 };
 
-// GET ALL
+// ✅ GET ALL ALERTS
 export const getAlerts = async (req, res) => {
   try {
-    console.log("📡 Fetching alerts..."); // debug
+    const alerts = await Alert.find()
+      .populate("lot", "customId")
+      .sort({ createdAt: -1 });
 
-    const alerts = await alertService.getAllalerts();
-
+    console.log("✅ Fetched all alerts:", alerts.length);
     res.status(200).json(alerts);
   } catch (err) {
-    console.error("❌ getAlerts error:", err.message);
-    res.status(500).json({
-      message: "Failed to fetch alerts",
-      error: err.message,
-    });
+    console.error("❌ Error:", err);
+    res.status(500).json({ error: err.message });
   }
 };
 
-// GET ONE
-export const getAlert = async (req, res) => {
+// ✅ GET ALERTS BY LOT
+export const getAlertsByLot = async (req, res) => {
   try {
-    const alert = await alertService.getAlertById(req.params.id);
-    if (!alert) return res.status(404).json({ message: "Alert not found" });
+    const { lotId } = req.params;
 
-    res.status(200).json(alert);
+    console.log("🔍 Fetching alerts for lot:", lotId);
+
+    // Find lot
+    let lotDoc;
+    try {
+      lotDoc = await Lot.findById(lotId);
+    } catch (err) {
+      lotDoc = await Lot.findOne({ customId: lotId });
+    }
+
+    if (!lotDoc) {
+      console.error("❌ Lot not found:", lotId);
+      return res.status(404).json({ error: "Lot not found" });
+    }
+
+    // Get alerts for this lot
+    const alerts = await Alert.find({ lot: lotDoc._id })
+      .populate("lot", "customId")
+      .sort({ createdAt: -1 });
+
+    console.log(`✅ Fetched ${alerts.length} alerts for lot`);
+    res.status(200).json(alerts);
   } catch (err) {
-    console.error("❌ getAlert error:", err.message);
-    res.status(500).json({ message: err.message });
+    console.error("❌ Error:", err);
+    res.status(500).json({ error: err.message });
   }
 };
 
-// UPDATE
-export const updateAlertController = async (req, res) => {
+// ✅ UPDATE ALERT STATUS
+export const updateAlertStatus = async (req, res) => {
   try {
-    const alert = await alertService.updateAlert(req.params.id, req.body);
-    if (!alert) return res.status(404).json({ message: "Alert not found" });
+    const { status } = req.body;
 
-    res.status(200).json(alert);
+    if (!["OPEN", "ACKNOWLEDGED", "RESOLVED"].includes(status)) {
+      return res.status(400).json({ error: "Invalid status" });
+    }
+
+    const alert = await Alert.findByIdAndUpdate(
+      req.params.id,
+      { status },
+      { new: true }
+    ).populate("lot", "customId");
+
+    if (!alert) {
+      return res.status(404).json({ error: "Alert not found" });
+    }
+
+    console.log("✅ Alert status updated:", status);
+    res.status(200).json({ message: "Updated", alert });
   } catch (err) {
-    console.error("❌ updateAlert error:", err.message);
-    res.status(500).json({ message: err.message });
+    console.error("❌ Error:", err);
+    res.status(500).json({ error: err.message });
   }
 };
 
-// DELETE
-export const deleteAlertController = async (req, res) => {
+// ✅ DELETE ALERT
+export const deleteAlert = async (req, res) => {
   try {
-    const alert = await alertService.deleteAlert(req.params.id);
-    if (!alert) return res.status(404).json({ message: "Alert not found" });
+    const alert = await Alert.findByIdAndDelete(req.params.id);
 
+    if (!alert) {
+      return res.status(404).json({ error: "Alert not found" });
+    }
+
+    console.log("✅ Alert deleted");
     res.status(204).send();
   } catch (err) {
-    console.error("❌ deleteAlert error:", err.message);
-    res.status(500).json({ message: err.message });
+    console.error("❌ Error:", err);
+    res.status(500).json({ error: err.message });
   }
 };

@@ -1,6 +1,7 @@
 import mongoose from "mongoose";
 
 const LotSchema = new mongoose.Schema({
+  customId: { type: String, unique: true },
   products: [
     {
       productId: {

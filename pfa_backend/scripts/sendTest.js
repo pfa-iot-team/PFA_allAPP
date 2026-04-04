@@ -2,7 +2,7 @@ import mqtt from "mqtt";
 import mongoose from "mongoose";
 
 // ================== CONFIG ==================
-const MQTT_BROKER = "mqtt://192.168.1.7:1883"; // keep your IP if it works
+const MQTT_BROKER = "mqtt://localhost:1883";// keep your IP if it works
 const TOPIC = "pfa/sensor1";
 const MONGO_URI = "mongodb+srv://mariem:mariem123%3F@cluster0.zvl32tu.mongodb.net/pfa?retryWrites=true&w=majority";
 
@@ -64,11 +64,11 @@ const start = async () => {
       console.log("✅ Connected to MQTT broker");
 
       const testData = {
-        lotId: "2", // ⚠️ STRING (important)
+        lotId: "1", // ⚠️ STRING (important)
         value: {
-          temperature: 600,
-          humidity: 71,
-          light: 1000,
+          temperature: 10,
+          humidity: 50,
+          light: 200,
           gps: { lat: 33.8869, lng: 10 },
         },
       };
