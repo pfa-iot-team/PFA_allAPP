@@ -1,3 +1,4 @@
+// pfa_frontend/src/services/api.js
 import axios from "axios";
 
 const API_URL = "http://localhost:5000/api";
@@ -68,16 +69,21 @@ export const getGlobalSeuilByLot = async (lotId) => {
 
 // ============= ALERTS =============
 
-// ✅ CREATE ALERT - SIMPLE AND CLEAN
+// ✅ CREATE ALERT
 export const createAlert = async (payload) => {
   try {
-    // Validate required fields
-    if (!payload.lot || !payload.type || payload.value === undefined || payload.threshold === undefined) {
+    if (
+      !payload.lot ||
+      !payload.type ||
+      payload.value === undefined ||
+      payload.threshold === undefined
+    ) {
       console.error("❌ Missing required fields:", payload);
-      throw new Error("Missing required fields: lot, type, value, threshold");
+      throw new Error(
+        "Missing required fields: lot, type, value, threshold"
+      );
     }
 
-    // ✅ Build clean payload
     const alertPayload = {
       lot: String(payload.lot).trim(),
       type: String(payload.type).toUpperCase().trim(),
@@ -85,12 +91,14 @@ export const createAlert = async (payload) => {
       threshold: Number(payload.threshold),
     };
 
-    // Optional field
     if (payload.esp32Id) {
       alertPayload.esp32Id = String(payload.esp32Id).trim();
     }
 
-    console.log("📤 Creating alert with clean payload:", alertPayload);
+    console.log(
+      "📤 Creating alert with clean payload:",
+      alertPayload
+    );
 
     const token = localStorage.getItem("token");
     if (!token) throw new Error("No authentication token");
@@ -104,12 +112,10 @@ export const createAlert = async (payload) => {
 
     console.log("✅ Alert created successfully:", res.data);
     return res.data;
-
   } catch (err) {
     const errorData = err.response?.data;
     console.error("❌ Alert creation failed:", errorData || err.message);
-    
-    // Log detailed error
+
     if (errorData?.errors) {
       console.error("Validation errors:", errorData.errors);
     }
@@ -148,7 +154,7 @@ export const getAllAlerts = async () => {
   }
 };
 
-// ✅ UPDATE ALERT STATUS
+// ✅ UPDATE ALERT STATUS (MongoDB only)
 export const updateAlertStatus = async (alertId, status) => {
   const token = localStorage.getItem("token");
   try {
@@ -161,6 +167,38 @@ export const updateAlertStatus = async (alertId, status) => {
     return res.data;
   } catch (err) {
     console.error("❌ Error updating status:", err);
+    throw err;
+  }
+};
+
+// ✅ RESOLVE ALERT ON BLOCKCHAIN - FIXED
+export const resolveAlertOnBlockchain = async (alertId, transactionHash) => {
+  const token = localStorage.getItem("token");
+
+  try {
+    console.log("📡 Sending to backend:");
+    console.log("   Alert ID (in URL):", alertId);
+    console.log("   TX Hash (in body):", transactionHash);
+
+    const res = await axios.post(
+      `${API_URL}/alerts/${alertId}/resolve-blockchain`,
+      {
+        transactionHash, // ✅ ONLY send transactionHash in body
+      },
+      {
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+        },
+      }
+    );
+
+    console.log("✅ Backend response:", res.data);
+    return res.data;
+  } catch (err) {
+    console.error("❌ Error calling backend:", err);
+    console.error("   Status:", err.response?.status);
+    console.error("   Response data:", err.response?.data);
     throw err;
   }
 };

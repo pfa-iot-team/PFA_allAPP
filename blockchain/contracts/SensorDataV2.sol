@@ -22,10 +22,8 @@ contract SensorDataV2 is Initializable, OwnableUpgradeable, UUPSUpgradeable {
         uint256 light;
         GPS gps;
         uint256 createdAt;
-
-        // ⚠️ New fields added at the end are allowed
-        uint256 value;       // optional new sensor value
-        uint256 timestamp;   // optional timestamp
+        uint256 value;
+        uint256 timestamp;
     }
 
     mapping(bytes32 => Reading) internal readings;
@@ -60,6 +58,8 @@ contract SensorDataV2 is Initializable, OwnableUpgradeable, UUPSUpgradeable {
         uint256 seuil;
         AlertStatus status;
         uint256 timestamp;
+        uint256 resolvedAt;  // ✅ NEW: When it was resolved
+        address resolvedBy;  // ✅ NEW: Who resolved it
     }
 
     Alert[] public alerts;
@@ -96,10 +96,10 @@ contract SensorDataV2 is Initializable, OwnableUpgradeable, UUPSUpgradeable {
     // Initializer
     // -----------------------
     function initialize(address initialOwner) public initializer {
-    __Ownable_init(initialOwner); // provide initial owner
-    __UUPSUpgradeable_init();
-    admin = initialOwner;
-}
+        __Ownable_init(initialOwner);
+        __UUPSUpgradeable_init();
+        admin = initialOwner;
+    }
 
     // -----------------------
     // Modifiers
@@ -152,7 +152,9 @@ contract SensorDataV2 is Initializable, OwnableUpgradeable, UUPSUpgradeable {
             value,
             seuil,
             AlertStatus.OPEN,
-            block.timestamp
+            block.timestamp,
+            0,      // ✅ resolvedAt = 0 initially
+            address(0)  // ✅ resolvedBy = zero address initially
         ));
         emit AlertReported(alertCount, lotId, alertType, msg.sender, value, seuil, AlertStatus.OPEN, block.timestamp);
     }
@@ -162,6 +164,8 @@ contract SensorDataV2 is Initializable, OwnableUpgradeable, UUPSUpgradeable {
         Alert storage a = alerts[alertId - 1];
         require(a.status == AlertStatus.OPEN, "Alert not open");
         a.status = AlertStatus.RESOLVED;
+        a.resolvedAt = block.timestamp;  // ✅ Store when resolved
+        a.resolvedBy = msg.sender;       // ✅ Store who resolved it
         emit AlertResolved(alertId, msg.sender, block.timestamp);
     }
 
@@ -180,12 +184,14 @@ contract SensorDataV2 is Initializable, OwnableUpgradeable, UUPSUpgradeable {
             uint256 value,
             uint256 seuil,
             AlertStatus status,
-            uint256 timestamp
+            uint256 timestamp,
+            uint256 resolvedAt,
+            address resolvedBy
         )
     {
         require(index < alerts.length, "Index out of bounds");
         Alert memory a = alerts[index];
-        return (a.alertId, a.lotId, a.alertType, a.sender, a.value, a.seuil, a.status, a.timestamp);
+        return (a.alertId, a.lotId, a.alertType, a.sender, a.value, a.seuil, a.status, a.timestamp, a.resolvedAt, a.resolvedBy);
     }
 
     // -----------------------

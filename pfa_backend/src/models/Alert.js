@@ -1,9 +1,11 @@
-import  mongoose from"mongoose";
+// pfa_backend/src/models/Alert.js
+import mongoose from "mongoose";
+
 const AlertSchema = new mongoose.Schema({
   lot: {
     type: mongoose.Schema.Types.ObjectId,
     ref: "Lot",
-    required: true
+    required: true,
   },
   type: {
     type: String,
@@ -14,30 +16,44 @@ const AlertSchema = new mongoose.Schema({
       "HUM_LOW",
       "LIGHT_HIGH",
       "LIGHT_LOW",
-      "GPS_ANOMALY"
+      "GPS_ANOMALY",
     ],
-    required: true
+    required: true,
   },
   value: {
     type: Number,
-    required: true
+    required: true,
   },
   threshold: {
     type: Number,
-    required: true
+    required: true,
   },
   status: {
     type: String,
     enum: ["OPEN", "ACKNOWLEDGED", "RESOLVED"],
-    default: "OPEN"
+    default: "OPEN",
   },
   blockchainHash: {
-    type: String
+    type: String,
+  },
+  blockchainTxHash: {
+    type: String,
+  },
+  blockchainResolvedTxHash: {
+    type: String,
+  },
+  blockchainVerified: {
+    type: Boolean,
+    default: false,
   },
   createdAt: {
     type: Date,
-    default: Date.now
-  }
+    default: Date.now,
+  },
+  resolvedAt: {
+    type: Date,
+  },
 });
-const Alert=mongoose.model("Alert",AlertSchema);
+
+const Alert = mongoose.model("Alert", AlertSchema);
 export default Alert;

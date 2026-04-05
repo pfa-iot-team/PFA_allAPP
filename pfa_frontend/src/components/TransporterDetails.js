@@ -1,3 +1,4 @@
+// pfa_frontend/src/pages/TransporterDetails.jsx
 import React, { useState, useEffect, useRef } from "react";
 import ChatPanel from "../components/ChatPanel";
 import {
@@ -7,6 +8,7 @@ import {
   getGlobalSeuilByLot,
   createAlert,
   getAlertsByLot,
+  resolveAlertOnBlockchain,
 } from "../services/api.js";
 import "../templates/Transporters.css";
 import {
@@ -27,6 +29,7 @@ import {
 } from "chart.js";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
+import { ethers } from "ethers";
 
 ChartJS.register(LineElement, CategoryScale, LinearScale, PointElement);
 
@@ -54,6 +57,19 @@ function RecenterMap({ lat, lng }) {
   return null;
 }
 
+// ✅ GET ENVIRONMENT VARIABLES AT MODULE LEVEL
+const CONTRACT_ADDRESS = process.env.REACT_APP_CONTRACT_ADDRESS;
+const RPC_URL = process.env.REACT_APP_RPC_URL;
+
+console.log("=== ENVIRONMENT VARIABLES ===");
+console.log("CONTRACT_ADDRESS:", CONTRACT_ADDRESS);
+console.log("RPC_URL:", RPC_URL);
+console.log(
+  "All env vars:",
+  Object.keys(process.env).filter((k) => k.startsWith("REACT_APP"))
+);
+console.log("==============================");
+
 const TransporterDetails = ({ transporter, goBack }) => {
   const [sensorData, setSensorData] = useState([]);
   const [users, setUsers] = useState([]);
@@ -63,8 +79,43 @@ const TransporterDetails = ({ transporter, goBack }) => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const [successMessage, setSuccessMessage] = useState(null);
+  const [resolvingAlertId, setResolvingAlertId] = useState(null);
+  const [contractReady, setContractReady] = useState(false);
 
-  // ✅ IMPORTANT: Use lotId in the key to separate data per lot
+  // ============= CHECK CONTRACT ON MOUNT =============
+  useEffect(() => {
+    console.log("🔍 Checking contract configuration...");
+
+    if (!CONTRACT_ADDRESS || CONTRACT_ADDRESS === "undefined") {
+      console.error("❌ CONTRACT_ADDRESS is missing or undefined");
+      setError("❌ Contract address not found. Restart the server.");
+      setContractReady(false);
+      return;
+    }
+
+    if (!RPC_URL || RPC_URL === "undefined") {
+      console.error("❌ RPC_URL is missing or undefined");
+      setError("❌ RPC URL not found. Restart the server.");
+      setContractReady(false);
+      return;
+    }
+
+    try {
+      if (!ethers.isAddress(CONTRACT_ADDRESS)) {
+        throw new Error(`Invalid address format: ${CONTRACT_ADDRESS}`);
+      }
+
+      console.log("✅ Contract address is valid:", CONTRACT_ADDRESS);
+      console.log("✅ RPC URL is set:", RPC_URL);
+      setContractReady(true);
+    } catch (err) {
+      console.error("❌ Contract validation error:", err.message);
+      setError(`❌ Invalid contract address: ${err.message}`);
+      setContractReady(false);
+    }
+  }, []);
+
+  // ✅ Use lotId in the key to separate data per lot
   const getStorageKey = () => {
     return `lastCheckedTime_lot_${transporter?.lotId}`;
   };
@@ -78,21 +129,13 @@ const TransporterDetails = ({ transporter, goBack }) => {
   const saveLastCheckedTimestamp = (timestamp) => {
     if (!transporter?.lotId) return;
     localStorage.setItem(getStorageKey(), timestamp.toString());
-    console.log(
-      `💾 Saved last checked timestamp for lot ${transporter.lotId}:`,
-      new Date(timestamp).toLocaleString()
-    );
   };
 
   const clearLastCheckedTimestamp = () => {
     if (!transporter?.lotId) return;
     localStorage.removeItem(getStorageKey());
-    console.log(
-      `🗑️ Cleared timestamp for lot ${transporter.lotId} (new lot detected)`
-    );
   };
 
-  // Cooldown to prevent spam
   const alertCooldownRef = useRef({});
 
   // ============= LOAD USERS =============
@@ -101,7 +144,6 @@ const TransporterDetails = ({ transporter, goBack }) => {
       try {
         const res = await getUsers();
         setUsers(res.data || []);
-        console.log("✅ Users loaded");
       } catch (err) {
         console.error("❌ Error fetching users:", err);
       }
@@ -118,7 +160,6 @@ const TransporterDetails = ({ transporter, goBack }) => {
       try {
         const list = await getLotProducts(transporter.lotproducts);
         setProductsList(list);
-        console.log("📦 Products loaded:", list.length);
       } catch (err) {
         console.error("❌ Error loading products:", err);
       }
@@ -133,7 +174,6 @@ const TransporterDetails = ({ transporter, goBack }) => {
       try {
         const data = await getGlobalSeuilByLot(transporter.lotproducts);
         setGlobalSeuil(data.global || {});
-        console.log("📊 Global seuil loaded for new lot");
       } catch (err) {
         console.error("❌ Error loading seuil:", err);
       }
@@ -143,24 +183,9 @@ const TransporterDetails = ({ transporter, goBack }) => {
 
   // ============= WHEN LOT CHANGES: Reset tracking =============
   useEffect(() => {
-    console.log("🔄 Lot changed to:", transporter?.lotId);
-    // ✅ Clear the old lot's timestamp
     clearLastCheckedTimestamp();
-    // Clear cooldowns
     alertCooldownRef.current = {};
-    // Clear sensor data
     setSensorData([]);
-  }, [transporter?.lotId]);
-
-  // ============= ON MOUNT: Show what we have in localStorage =============
-  useEffect(() => {
-    if (transporter?.lotId) {
-      const lastTime = getLastCheckedTimestamp();
-      console.log(
-        `🔄 Lot ${transporter.lotId} mounted. Last checked timestamp:`,
-        lastTime ? new Date(lastTime).toLocaleString() : "None (fresh start)"
-      );
-    }
   }, [transporter?.lotId]);
 
   // ============= LOAD ALERTS FROM DB =============
@@ -193,7 +218,6 @@ const TransporterDetails = ({ transporter, goBack }) => {
       return;
     }
 
-    // Cooldown check - use lot-specific key
     const alertTypeKey = `${transporter.lotId}-${type}`;
     const now = Date.now();
 
@@ -235,94 +259,68 @@ const TransporterDetails = ({ transporter, goBack }) => {
     }
   };
 
-  // ============= CHECK THRESHOLDS (Only for NEW data) =============
+  // ============= CHECK THRESHOLDS =============
   const checkThresholds = async (latestData) => {
-    if (!latestData || !globalSeuil || Object.keys(globalSeuil).length === 0) {
-      console.log("⏭️ Missing data or seuils, skipping threshold check");
+    if (
+      !latestData ||
+      !globalSeuil ||
+      Object.keys(globalSeuil).length === 0
+    ) {
       return;
     }
 
-    // ✅ Get the ACTUAL timestamp of this data point
     const dataTimestamp = new Date(latestData.createdAt).getTime();
     const lastCheckedTime = getLastCheckedTimestamp();
 
-    console.log(
-      `📊 Lot ${transporter.lotId} - Data timestamp: ${new Date(dataTimestamp).toLocaleString()}`
-    );
-    console.log(
-      `📌 Lot ${transporter.lotId} - Last checked: ${
-        lastCheckedTime ? new Date(lastCheckedTime).toLocaleString() : "NONE (first time)"
-      }`
-    );
-
-    // ✅ If no last checked time, this is the first data for this lot
     if (!lastCheckedTime) {
-      console.log(
-        `✅ First data for this lot, will check thresholds from now on`
-      );
-      // Just save the timestamp and don't create alerts from old data
       saveLastCheckedTimestamp(dataTimestamp);
       return;
     }
 
-    // ✅ Skip if we already checked this exact timestamp
-    if (lastCheckedTime === dataTimestamp) {
-      console.log("⏭️ Already checked this exact timestamp, skipping");
+    if (lastCheckedTime === dataTimestamp || dataTimestamp <= lastCheckedTime) {
       return;
     }
-
-    // ✅ Skip if the data is OLDER or SAME as what we already checked
-    if (dataTimestamp <= lastCheckedTime) {
-      console.log(
-        `⏭️ Data is old (same or older than last checked), skipping`
-      );
-      return;
-    }
-
-    console.log("✅ This is NEW data for this lot, checking thresholds...");
 
     const temp = Number(latestData.value?.temperature);
     const hum = Number(latestData.value?.humidity);
     const light = Number(latestData.value?.light);
 
-    console.log("📊 Sensor values:", { temp, hum, light });
-
-    // Temperature checks
-    if (globalSeuil.TempHigh && !isNaN(temp) && temp > globalSeuil.TempHigh) {
-      console.warn(`🌡️ TEMP_HIGH: ${temp} > ${globalSeuil.TempHigh}`);
+    if (
+      globalSeuil.TempHigh &&
+      !isNaN(temp) &&
+      temp > globalSeuil.TempHigh
+    ) {
       await createNewAlert("TEMP_HIGH", temp, globalSeuil.TempHigh);
     }
-
     if (globalSeuil.TempLow && !isNaN(temp) && temp < globalSeuil.TempLow) {
-      console.warn(`🌡️ TEMP_LOW: ${temp} < ${globalSeuil.TempLow}`);
       await createNewAlert("TEMP_LOW", temp, globalSeuil.TempLow);
     }
-
-    // Humidity checks
-    if (globalSeuil.HumHigh && !isNaN(hum) && hum > globalSeuil.HumHigh) {
-      console.warn(`💧 HUM_HIGH: ${hum} > ${globalSeuil.HumHigh}`);
+    if (
+      globalSeuil.HumHigh &&
+      !isNaN(hum) &&
+      hum > globalSeuil.HumHigh
+    ) {
       await createNewAlert("HUM_HIGH", hum, globalSeuil.HumHigh);
     }
-
     if (globalSeuil.HumLow && !isNaN(hum) && hum < globalSeuil.HumLow) {
-      console.warn(`💧 HUM_LOW: ${hum} < ${globalSeuil.HumLow}`);
       await createNewAlert("HUM_LOW", hum, globalSeuil.HumLow);
     }
-
-    // Light checks
-    if (globalSeuil.LightHigh && !isNaN(light) && light > globalSeuil.LightHigh) {
-      console.warn(`💡 LIGHT_HIGH: ${light} > ${globalSeuil.LightHigh}`);
+    if (
+      globalSeuil.LightHigh &&
+      !isNaN(light) &&
+      light > globalSeuil.LightHigh
+    ) {
       await createNewAlert("LIGHT_HIGH", light, globalSeuil.LightHigh);
     }
-
-    if (globalSeuil.LightLow && !isNaN(light) && light < globalSeuil.LightLow) {
-      console.warn(`💡 LIGHT_LOW: ${light} < ${globalSeuil.LightLow}`);
+    if (
+      globalSeuil.LightLow &&
+      !isNaN(light) &&
+      light < globalSeuil.LightLow
+    ) {
       await createNewAlert("LIGHT_LOW", light, globalSeuil.LightLow);
     }
 
-    // ✅ Save this timestamp
     saveLastCheckedTimestamp(dataTimestamp);
-    console.log("✅ Timestamp saved to localStorage");
   };
 
   // ============= FETCH SENSOR DATA =============
@@ -356,12 +354,154 @@ const TransporterDetails = ({ transporter, goBack }) => {
     }
   };
 
-  // Fetch every 5 seconds
   useEffect(() => {
     fetchSensorData();
     const interval = setInterval(fetchSensorData, 5000);
     return () => clearInterval(interval);
   }, [transporter?.lotId, globalSeuil]);
+
+  // ============= ✅ RESOLVE ALERT WITH METAMASK =============
+  const handleResolveAlert = async (alert) => {
+    console.log("🔴 Button clicked for alert:", alert._id);
+    console.log("🔴 BUTTON CLICKED - handleResolveAlert called");
+    console.log("Alert object:", alert);
+
+    if (!contractReady) {
+      setError("❌ Contract is not ready. Please restart the app.");
+      return;
+    }
+
+    console.log("📋 Contract Address:", CONTRACT_ADDRESS);
+
+    if (!window.ethereum) {
+      setError("❌ MetaMask is not installed!");
+      return;
+    }
+
+    console.log("✅ MetaMask detected");
+
+    setResolvingAlertId(alert._id);
+
+    try {
+      console.log("🔐 Step 1: Requesting MetaMask connection...");
+
+      // Request accounts
+      const accounts = await window.ethereum.request({
+        method: "eth_requestAccounts",
+      });
+
+      console.log("✅ Step 2: Connected account:", accounts[0]);
+
+      // Create provider and signer
+      const provider = new ethers.BrowserProvider(window.ethereum);
+      const signer = await provider.getSigner();
+
+      console.log("✅ Step 3: Signer obtained");
+
+      // Get chain info
+      const network = await provider.getNetwork();
+      console.log("📡 Network:", network.name, "Chain ID:", network.chainId);
+
+      // Contract ABI
+      const contractAbi = [
+        {
+          inputs: [{ internalType: "uint", name: "alertId", type: "uint" }],
+          name: "resolveAlert",
+          outputs: [],
+          stateMutability: "nonpayable",
+          type: "function",
+        },
+      ];
+
+      console.log("✅ Step 4: Creating contract instance...");
+
+      // Create contract instance with signer
+      const contract = new ethers.Contract(
+        CONTRACT_ADDRESS,
+        contractAbi,
+        signer
+      );
+
+      console.log("✅ Step 5: Contract instance created");
+
+      // Get alert ID from index (starting from 1)
+      const blockchainAlertId = alertsHistory.findIndex(
+        (a) => a._id === alert._id
+      ) + 1;
+
+      console.log("📝 Step 6: Alert to resolve - ID:", blockchainAlertId);
+      console.log("📝 Alert details:", {
+        _id: alert._id,
+        type: alert.type,
+        status: alert.status,
+      });
+
+      // Call the function
+      console.log("📤 Step 7: Calling resolveAlert on blockchain...");
+      const tx = await contract.resolveAlert(blockchainAlertId);
+
+      console.log("✅ Step 8: Transaction sent:", tx.hash);
+
+      // Update UI
+      setSuccessMessage("⏳ Waiting for blockchain confirmation...");
+
+      // Wait for confirmation
+      const receipt = await tx.wait();
+
+      console.log("✅ Step 9: Confirmed at block:", receipt.blockNumber);
+
+      // Update MongoDB with transaction hash
+      console.log("📝 Step 10: Updating MongoDB...");
+      const updateResult = await resolveAlertOnBlockchain(
+        alert._id,
+        receipt.hash
+      );
+
+      console.log("✅ Database update response:", updateResult);
+
+      // Force reload alerts immediately
+      console.log("📋 Step 11: Reloading alerts...");
+      await loadAlertsFromDB();
+
+      // Verify alert status changed
+      const updatedAlerts = await getAlertsByLot(transporter.lotId);
+      const updatedAlert = updatedAlerts.data.find((a) => a._id === alert._id);
+
+      console.log("✅ Verification - Alert status is now:", updatedAlert?.status);
+
+      if (updatedAlert?.status === "RESOLVED") {
+        console.log("✅ ALL STEPS COMPLETED SUCCESSFULLY!");
+        setSuccessMessage(`✅ Alert resolved! Status: RESOLVED`);
+      } else {
+        console.error("⚠️ Alert status not updated properly");
+        setError("⚠️ Blockchain confirmed but database may not have updated");
+      }
+
+      setTimeout(() => setSuccessMessage(null), 5000);
+    } catch (err) {
+      console.error("❌ Error occurred:", err);
+      console.error("Error message:", err.message);
+      console.error("Error code:", err.code);
+
+      if (err.code === 4001) {
+        setError("❌ Transaction rejected by user");
+      } else if (err.message.includes("onlyAdmin")) {
+        setError("❌ Only admin can resolve alerts on blockchain");
+      } else if (err.message.includes("Invalid contract address")) {
+        setError("❌ Invalid contract address - check .env.local");
+      } else if (err.message.includes("CALL_EXCEPTION")) {
+        setError(
+          "❌ Contract call failed - check you are on the correct network"
+        );
+      } else {
+        setError(`❌ Error: ${err.message}`);
+      }
+
+      setTimeout(() => setError(null), 5000);
+    } finally {
+      setResolvingAlertId(null);
+    }
+  };
 
   // ============= PREPARE DATA FOR UI =============
   const positions = sensorData.map((d) => [
@@ -438,7 +578,10 @@ const TransporterDetails = ({ transporter, goBack }) => {
         {successMessage && (
           <div className="success-banner">
             <span>{successMessage}</span>
-            <button onClick={() => setSuccessMessage(null)} className="close-btn">
+            <button
+              onClick={() => setSuccessMessage(null)}
+              className="close-btn"
+            >
               ✕
             </button>
           </div>
@@ -452,6 +595,36 @@ const TransporterDetails = ({ transporter, goBack }) => {
             </button>
           </div>
         )}
+
+        {/* ✅ STATUS INDICATOR */}
+        <div
+          style={{
+            background: contractReady ? "#ecfdf5" : "#fef2f2",
+            padding: "12px",
+            borderRadius: "6px",
+            marginBottom: "16px",
+            fontSize: "12px",
+            border: contractReady
+              ? "1px solid #10b981"
+              : "1px solid #ef4444",
+          }}
+        >
+          <p
+            style={{
+              margin: "4px 0",
+              color: contractReady ? "#065f46" : "#7f1d1d",
+              fontWeight: "bold",
+            }}
+          >
+            {contractReady ? "✅ Blockchain Ready" : "❌ Blockchain Not Ready"}
+          </p>
+          <p style={{ margin: "4px 0", fontSize: "11px", color: "#666" }}>
+            Contract:{" "}
+            {CONTRACT_ADDRESS
+              ? CONTRACT_ADDRESS.slice(0, 10) + "..."
+              : "Not set"}
+          </p>
+        </div>
 
         <div className="info-section">
           <p className="info-item">
@@ -584,11 +757,13 @@ const TransporterDetails = ({ transporter, goBack }) => {
                   key={alert._id}
                   className={`alert-card ${
                     alert.type.includes("HIGH") ? "alert-high" : "alert-low"
-                  }`}
+                  } ${alert.blockchainHash ? "blockchain-verified" : ""}`}
                 >
                   <div className="alert-header">
                     <span className="alert-type">🚨 {alert.type}</span>
-                    <span className={`alert-status ${alert.status.toLowerCase()}`}>
+                    <span
+                      className={`alert-status ${alert.status.toLowerCase()}`}
+                    >
                       {alert.status}
                     </span>
                   </div>
@@ -604,6 +779,50 @@ const TransporterDetails = ({ transporter, goBack }) => {
                     <p className="alert-date">
                       {new Date(alert.createdAt).toLocaleString()}
                     </p>
+
+                    {alert.blockchainHash && (
+                      <div className="blockchain-badge">
+                        <span className="badge-icon">⛓️</span>
+                        <span className="badge-text">
+                          {alert.blockchainVerified
+                            ? "✓ Verified"
+                            : "⏳ Pending"}
+                        </span>
+                        {alert.blockchainTxHash && (
+                          <code className="tx-hash">
+                            {alert.blockchainTxHash.slice(0, 10)}...
+                          </code>
+                        )}
+                      </div>
+                    )}
+
+                    {alert.status === "OPEN" && (
+                      <button
+                        className="resolve-btn"
+                        onClick={() => handleResolveAlert(alert)}
+                        disabled={
+                          resolvingAlertId === alert._id || !contractReady
+                        }
+                      >
+                        {resolvingAlertId === alert._id ? (
+                          <>⏳ Resolving...</>
+                        ) : (
+                          <>✓ Resolve on Blockchain</>
+                        )}
+                      </button>
+                    )}
+
+                    {alert.status === "RESOLVED" && (
+                      <div className="resolved-badge">
+                        <span className="badge-icon">✓</span>
+                        <span className="badge-text">Resolved</span>
+                        {alert.blockchainResolvedTxHash && (
+                          <code className="tx-hash">
+                            {alert.blockchainResolvedTxHash.slice(0, 10)}...
+                          </code>
+                        )}
+                      </div>
+                    )}
                   </div>
                 </div>
               ))}

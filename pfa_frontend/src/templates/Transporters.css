@@ -608,3 +608,66 @@ details-header h2 {
     font-size: 18px;
   }
 }
+/* Alert Resolution Button */
+.resolve-btn {
+  margin-top: 12px;
+  padding: 10px 16px;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  color: white;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+  font-weight: 600;
+  transition: all 0.3s ease;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.resolve-btn:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 16px rgba(102, 126, 234, 0.4);
+}
+
+.resolve-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.resolve-btn:active:not(:disabled) {
+  transform: translateY(0);
+}
+
+/* Resolved Badge */
+.resolved-badge {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 12px;
+  padding: 10px 12px;
+  background: #ecfdf5;
+  border: 1px solid #6ee7b7;
+  border-radius: 6px;
+}
+
+.resolved-badge .badge-icon {
+  font-size: 18px;
+  color: #10b981;
+}
+
+.resolved-badge .badge-text {
+  color: #10b981;
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.resolved-badge .tx-hash {
+  background: #d1fae5;
+  padding: 4px 8px;
+  border-radius: 4px;
+  font-family: monospace;
+  font-size: 12px;
+  color: #065f46;
+}

@@ -66,9 +66,9 @@ const start = async () => {
       const testData = {
         lotId: "1", // ⚠️ STRING (important)
         value: {
-          temperature: 10,
-          humidity: 50,
-          light: 200,
+          temperature: 6,
+          humidity: 20,
+          light: 300,
           gps: { lat: 33.8869, lng: 10 },
         },
       };
