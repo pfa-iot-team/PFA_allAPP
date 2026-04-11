@@ -33,27 +33,33 @@ const AlertSchema = new mongoose.Schema({
     enum: ["OPEN", "ACKNOWLEDGED", "RESOLVED"],
     default: "OPEN",
   },
+  // ✅ NEW: stores the blockchain counter ID for resolveAlert()
+  blockchainAlertId: {
+    type: Number,
+    default: null,
+  },
   blockchainHash: {
     type: String,
+    default: null,
   },
   blockchainTxHash: {
     type: String,
+    default: null,
   },
   blockchainResolvedTxHash: {
     type: String,
+    default: null,
   },
   blockchainVerified: {
     type: Boolean,
     default: false,
   },
-  createdAt: {
-    type: Date,
-    default: Date.now,
-  },
   resolvedAt: {
     type: Date,
   },
-});
+},
+{ timestamps: true }
+);
 
 const Alert = mongoose.model("Alert", AlertSchema);
 export default Alert;

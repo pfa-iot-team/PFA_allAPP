@@ -4,19 +4,57 @@ import Lot from "../models/Lot.js";
 import blockchainService from "../services/blockchain.service.js";
 import mongoose from "mongoose";
 
+// ✅ Helper: find lot by any identifier
+const findLot = async (lotIdentifier) => {
+  if (!lotIdentifier) return null;
+
+  let lotDoc = null;
+
+  // Try ObjectId
+  if (mongoose.Types.ObjectId.isValid(lotIdentifier)) {
+    try {
+      lotDoc = await Lot.findById(lotIdentifier);
+    } catch {}
+  }
+
+  // Try customId
+  if (!lotDoc) {
+    lotDoc = await Lot.findOne({ customId: lotIdentifier });
+  }
+
+  // Try lotId field
+  if (!lotDoc) {
+    lotDoc = await Lot.findOne({ lotId: lotIdentifier });
+  }
+
+  // Try esp32Id / deviceId field
+  if (!lotDoc) {
+    lotDoc = await Lot.findOne({
+      $or: [
+        { esp32Id: lotIdentifier },
+        { deviceId: lotIdentifier },
+      ],
+    });
+  }
+
+  return lotDoc;
+};
+
+// ============================================================
 // ✅ CREATE ALERT WITH BLOCKCHAIN
+// ============================================================
 export const createAlert = async (req, res) => {
   try {
     const { lot, type, value, threshold, esp32Id } = req.body;
 
     console.log("📝 Creating alert:", { lot, type, value, threshold });
 
-    // Validate lot exists
-    let lotDoc;
-    try {
-      lotDoc = await Lot.findById(lot);
-    } catch (err) {
-      lotDoc = await Lot.findOne({ customId: lot });
+    // Find lot
+    let lotDoc = await findLot(lot);
+
+    // Also try esp32Id if provided
+    if (!lotDoc && esp32Id) {
+      lotDoc = await findLot(esp32Id);
     }
 
     if (!lotDoc) {
@@ -24,8 +62,12 @@ export const createAlert = async (req, res) => {
       return res.status(404).json({ error: "Lot not found" });
     }
 
-    // 🔥 STORE ON BLOCKCHAIN
+    console.log("✅ Lot found:", lotDoc._id.toString());
+
+    // ─── Store on Blockchain ────────────────────────────────────────
     let blockchainResult = null;
+    let blockchainAlertId = null;
+
     try {
       blockchainResult = await blockchainService.storeAlert({
         lot: lotDoc._id.toString(),
@@ -33,7 +75,16 @@ export const createAlert = async (req, res) => {
         value: Number(value),
         threshold: Number(threshold),
       });
+
+      // ✅ Extract the blockchain alert ID
+      blockchainAlertId =
+        blockchainResult?.alertId ||
+        blockchainResult?.blockchainAlertId ||
+        null;
+
       console.log("✅ Alert stored on blockchain");
+      console.log("🔢 Blockchain Alert ID:", blockchainAlertId);
+      console.log("📝 TX Hash:", blockchainResult?.blockchainTxHash);
     } catch (blockchainError) {
       console.warn(
         "⚠️ Blockchain error (continuing anyway):",
@@ -41,13 +92,15 @@ export const createAlert = async (req, res) => {
       );
     }
 
-    // Create alert in MongoDB with blockchain hash
+    // ─── Save to MongoDB ────────────────────────────────────────────
     const alert = new Alert({
       lot: lotDoc._id,
       type,
       value: Number(value),
       threshold: Number(threshold),
       status: "OPEN",
+      // ✅ Store blockchain alert ID for later resolving
+      blockchainAlertId: blockchainAlertId,
       blockchainHash: blockchainResult?.blockchainHash || null,
       blockchainTxHash: blockchainResult?.blockchainTxHash || null,
       blockchainVerified: blockchainResult ? true : false,
@@ -56,8 +109,9 @@ export const createAlert = async (req, res) => {
     await alert.save();
 
     console.log("✅ Alert saved to MongoDB:", alert._id);
-    console.log("🔗 Blockchain Hash:", alert.blockchainHash);
-    console.log("📝 TX Hash:", alert.blockchainTxHash);
+    console.log("🔢 blockchainAlertId:", alert.blockchainAlertId);
+    console.log("🔗 blockchainHash:", alert.blockchainHash);
+    console.log("📝 blockchainTxHash:", alert.blockchainTxHash);
 
     res.status(201).json({
       success: true,
@@ -73,14 +127,15 @@ export const createAlert = async (req, res) => {
   }
 };
 
+// ============================================================
 // ✅ GET ALL ALERTS
+// ============================================================
 export const getAlerts = async (req, res) => {
   try {
     const alerts = await Alert.find()
       .populate("lot", "customId")
       .sort({ createdAt: -1 });
 
-    // Verify blockchain status for each alert
     const verifiedAlerts = await Promise.all(
       alerts.map(async (alert) => {
         if (alert.blockchainHash) {
@@ -88,10 +143,7 @@ export const getAlerts = async (req, res) => {
             const isVerified = await blockchainService.verifyAlert(
               alert.blockchainHash
             );
-            return {
-              ...alert.toObject(),
-              blockchainVerified: isVerified,
-            };
+            return { ...alert.toObject(), blockchainVerified: isVerified };
           } catch (err) {
             console.warn("⚠️ Verification failed:", err.message);
             return alert.toObject();
@@ -109,32 +161,26 @@ export const getAlerts = async (req, res) => {
   }
 };
 
+// ============================================================
 // ✅ GET ALERTS BY LOT
+// ============================================================
 export const getAlertsByLot = async (req, res) => {
   try {
     const { lotId } = req.params;
-
     console.log("🔍 Fetching alerts for lot:", lotId);
 
-    // Find lot
-    let lotDoc;
-    try {
-      lotDoc = await Lot.findById(lotId);
-    } catch (err) {
-      lotDoc = await Lot.findOne({ customId: lotId });
-    }
+    // Find lot using helper
+    const lotDoc = await findLot(lotId);
 
     if (!lotDoc) {
       console.error("❌ Lot not found:", lotId);
       return res.status(404).json({ error: "Lot not found" });
     }
 
-    // Get alerts for this lot
     const alerts = await Alert.find({ lot: lotDoc._id })
       .populate("lot", "customId")
       .sort({ createdAt: -1 });
 
-    // Verify blockchain status
     const verifiedAlerts = await Promise.all(
       alerts.map(async (alert) => {
         if (alert.blockchainHash) {
@@ -142,10 +188,7 @@ export const getAlertsByLot = async (req, res) => {
             const isVerified = await blockchainService.verifyAlert(
               alert.blockchainHash
             );
-            return {
-              ...alert.toObject(),
-              blockchainVerified: isVerified,
-            };
+            return { ...alert.toObject(), blockchainVerified: isVerified };
           } catch (err) {
             console.warn("⚠️ Verification failed:", err.message);
             return alert.toObject();
@@ -163,7 +206,9 @@ export const getAlertsByLot = async (req, res) => {
   }
 };
 
+// ============================================================
 // ✅ UPDATE ALERT STATUS (MongoDB only)
+// ============================================================
 export const updateAlertStatus = async (req, res) => {
   try {
     const { status } = req.body;
@@ -190,13 +235,12 @@ export const updateAlertStatus = async (req, res) => {
   }
 };
 
-// ✅ NEW: RESOLVE ALERT ON BLOCKCHAIN - FIXED
+// ============================================================
+// ✅ RESOLVE ALERT ON BLOCKCHAIN
+// ============================================================
 export const resolveAlertOnBlockchain = async (req, res) => {
   try {
-    // ✅ Get alertId from URL params
     const { id } = req.params;
-
-    // ✅ Get transactionHash from body
     const { transactionHash } = req.body;
 
     console.log("📝 Resolving alert on blockchain:");
@@ -208,10 +252,11 @@ export const resolveAlertOnBlockchain = async (req, res) => {
     }
 
     if (!transactionHash) {
-      return res.status(400).json({ error: "Transaction hash required" });
+      return res
+        .status(400)
+        .json({ error: "Transaction hash required" });
     }
 
-    // Update alert
     const alert = await Alert.findByIdAndUpdate(
       id,
       {
@@ -239,7 +284,6 @@ export const resolveAlertOnBlockchain = async (req, res) => {
     });
   } catch (err) {
     console.error("❌ Error resolving alert:", err);
-    console.error("   Message:", err.message);
     res.status(500).json({
       error: err.message,
       details: err.toString(),
@@ -247,7 +291,9 @@ export const resolveAlertOnBlockchain = async (req, res) => {
   }
 };
 
+// ============================================================
 // ✅ DELETE ALERT
+// ============================================================
 export const deleteAlert = async (req, res) => {
   try {
     const alert = await Alert.findByIdAndDelete(req.params.id);

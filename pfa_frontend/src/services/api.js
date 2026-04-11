@@ -202,5 +202,7 @@ export const resolveAlertOnBlockchain = async (alertId, transactionHash) => {
     throw err;
   }
 };
+export const getMessagesByRoom = (roomId) =>
+  api.get(`/messages/${roomId}`);
 
 export default api;

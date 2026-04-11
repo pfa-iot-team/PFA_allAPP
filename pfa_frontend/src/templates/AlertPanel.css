@@ -1,20 +1,129 @@
+/* templates/AlertPanel.css */
+
 .alerts-panel {
-  margin: 10px 0;
+  background: #fff;
+  border-radius: 12px;
+  padding: 20px;
+  margin-bottom: 24px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
 }
 
+/* Header */
+.alerts-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.alerts-title {
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: #2d3748;
+  margin: 0;
+}
+
+.alerts-badge {
+  background: #e53e3e;
+  color: white;
+  border-radius: 999px;
+  padding: 2px 10px;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+/* List */
+.alerts-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* Card */
 .alert-card {
-  background-color: #f8d7da;
-  color: #721c24;
-  padding: 10px;
-  margin-bottom: 5px;
-  border-radius: 5px;
   display: flex;
   justify-content: space-between;
   align-items: center;
+  padding: 14px 16px;
+  border-radius: 8px;
+  border-left: 4px solid #e53e3e;
+  background: #fff5f5;
+  gap: 16px;
 }
 
-.alert-card button {
-  margin-left: 10px;
+/* Severity Colors */
+.alert-high    { border-left-color: #e53e3e; background: #fff5f5; }
+.alert-medium  { border-left-color: #ed8936; background: #fffaf0; }
+.alert-low     { border-left-color: #ecc94b; background: #fffff0; }
+.alert-default { border-left-color: #a0aec0; background: #f7fafc; }
+
+/* Info Section */
+.alert-info {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1;
+}
+
+.alert-type {
+  font-size: 0.95rem;
+  color: #2d3748;
+}
+
+.alert-message {
+  font-size: 0.85rem;
+  color: #4a5568;
+  margin: 0;
+}
+
+.alert-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 4px;
+}
+
+.alert-value,
+.alert-time,
+.alert-lot {
+  font-size: 0.78rem;
+  color: #718096;
+}
+
+/* Details Button */
+.alert-details-btn {
+  background: #3182ce;
+  color: white;
+  border: none;
+  border-radius: 6px;
+  padding: 8px 16px;
+  font-size: 0.85rem;
+  font-weight: 600;
   cursor: pointer;
-  padding: 2px 5px;
+  white-space: nowrap;
+  transition: background 0.2s ease;
+  flex-shrink: 0;
+}
+
+.alert-details-btn:hover {
+  background: #2b6cb0;
+}
+
+/* States */
+.no-alerts {
+  color: #38a169;
+  font-weight: 500;
+  text-align: center;
+  padding: 16px 0;
+}
+
+.alerts-loading,
+.alerts-error {
+  color: #718096;
+  text-align: center;
+  padding: 16px 0;
+}
+
+.alerts-error {
+  color: #e53e3e;
 }

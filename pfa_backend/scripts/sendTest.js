@@ -64,12 +64,12 @@ const start = async () => {
       console.log("✅ Connected to MQTT broker");
 
       const testData = {
-        lotId: "1", // ⚠️ STRING (important)
+        lotId: "ESP32_002", // ⚠️ STRING (important)
         value: {
-          temperature: 6,
-          humidity: 20,
+          temperature: 6.5,
+          humidity: 45,
           light: 300,
-          gps: { lat: 33.8869, lng: 10 },
+          gps: { lat: 34.7328498, lng: 10.7561219},
         },
       };
 

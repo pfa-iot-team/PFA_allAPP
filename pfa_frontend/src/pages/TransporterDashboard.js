@@ -1,11 +1,18 @@
+// src/pages/TransporterDashboard.jsx
 import React, { useState, useEffect, useMemo, useRef } from "react";
-import { MapContainer, TileLayer, Marker, Popup, Polyline, useMap } from "react-leaflet";
+import {
+  MapContainer,
+  TileLayer,
+  Marker,
+  Popup,
+  Polyline,
+  useMap,
+} from "react-leaflet";
 import L from "leaflet";
 import { Line } from "react-chartjs-2";
 import "leaflet/dist/leaflet.css";
 import "../templates/DashboardTransporter.css";
 import mockCommands from "./FakeCommands.js";
-import { io } from "socket.io-client";
 import {
   getSensorData,
   getUsers,
@@ -15,7 +22,10 @@ import {
 } from "../services/api.js";
 import { jwtDecode } from "jwt-decode";
 import api from "../services/api.js";
-
+import { useCommandStatus } from "../hooks/useCommandStatus";
+import { StatusBadge, AnomalyWarning } from "../components/StatusBadge";
+import ChatPanel from "../components/ChatPanel";
+import LogoutButton from "../components/LogoutButton";
 import {
   Chart as ChartJS,
   LineElement,
@@ -26,23 +36,20 @@ import {
 
 ChartJS.register(LineElement, CategoryScale, LinearScale, PointElement);
 
-// Leaflet default icon fix
 delete L.Icon.Default.prototype._getIconUrl;
 L.Icon.Default.mergeOptions({
   iconRetinaUrl: require("leaflet/dist/images/marker-icon-2x.png"),
-  iconUrl: require("leaflet/dist/images/marker-icon.png"),
-  shadowUrl: require("leaflet/dist/images/marker-shadow.png"),
+  iconUrl:       require("leaflet/dist/images/marker-icon.png"),
+  shadowUrl:     require("leaflet/dist/images/marker-shadow.png"),
 });
 
-// Custom pin
 const PinIcon = new L.DivIcon({
-  html: "📍",
-  className: "custom-pin",
-  iconSize: [30, 30],
+  html:       "📍",
+  className:  "custom-pin",
+  iconSize:   [30, 30],
   iconAnchor: [15, 30],
 });
 
-// Recenter map
 function RecenterMap({ lat, lng }) {
   const map = useMap();
   useEffect(() => {
@@ -51,7 +58,7 @@ function RecenterMap({ lat, lng }) {
   return null;
 }
 
-// --- Fetch lot products ---
+// ─── Fetch lot products helper ────────────────────────────────────
 const getLotProducts = async (lotId) => {
   if (!lotId) return [];
   try {
@@ -62,15 +69,15 @@ const getLotProducts = async (lotId) => {
           if (p.productId?.name) {
             return {
               productId: p.productId._id,
-              name: p.productId.name,
-              quantity: p.quantity,
+              name:      p.productId.name,
+              quantity:  p.quantity,
             };
           } else {
             const prodRes = await api.get(`/products/${p.productId}`);
             return {
               productId: p.productId,
-              name: prodRes.data.name,
-              quantity: p.quantity,
+              name:      prodRes.data.name,
+              quantity:  p.quantity,
             };
           }
         } catch {
@@ -85,29 +92,73 @@ const getLotProducts = async (lotId) => {
   }
 };
 
+// ═══════════════════════════════════════════════════════════════════
 function TransporterDashboard() {
   const defaultPosition = useMemo(() => [36.8065, 10.1815], []);
-  const [allCommands] = useState(mockCommands);
-  const [userCommands, setUserCommands] = useState([]);
-  const [selectedCommand, setSelectedCommand] = useState(null);
-  const [sensorData, setSensorData] = useState([]);
-  const [users, setUsers] = useState([]);
-  const [chatMessages, setChatMessages] = useState([]);
-  const [socket, setSocket] = useState(null);
-  const [userId, setUserId] = useState(null);
-  const [productsList, setProductsList] = useState([]);
-  const [alertsHistory, setAlertsHistory] = useState([]);
-  const [globalSeuil, setGlobalSeuil] = useState({});
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState(null);
-  const [successMessage, setSuccessMessage] = useState(null);
 
-  const alertCooldownRef = useRef({});
+  const [allCommands]      = useState(mockCommands);
+  const [userCommands,     setUserCommands]     = useState([]);
+  const [selectedCommand,  setSelectedCommand]  = useState(null);
+  const [sensorData,       setSensorData]       = useState([]);
+  const [users,            setUsers]            = useState([]);
+  const [userId,           setUserId]           = useState(null);
+  const [productsList,     setProductsList]     = useState([]);
+  const [alertsHistory,    setAlertsHistory]    = useState([]);
+  const [globalSeuil,      setGlobalSeuil]      = useState({});
+  const [loading,          setLoading]          = useState(false);
+  const [error,            setError]            = useState(null);
+  const [successMessage,   setSuccessMessage]   = useState(null);
 
-  // ============= STORAGE HELPERS =============
-  const getStorageKey = () => {
-    return `lastCheckedTime_lot_${selectedCommand?.lotId}`;
+  // ✅ Cooldown + in-flight refs to prevent duplicate alerts
+  const alertCooldownRef  = useRef({});
+  const inFlightAlertsRef = useRef(new Set());
+
+  const {
+    updateStatusFromSensorData,
+    updateAnomalyFromAlerts,
+    getStatus,
+    getHasAnomaly,
+    getCommandsWithStatus,
+  } = useCommandStatus(allCommands);
+
+  const currentLiveStatus = selectedCommand
+    ? getStatus(selectedCommand._id)
+    : null;
+  const hasAnomaly = selectedCommand
+    ? getHasAnomaly(selectedCommand._id)
+    : false;
+
+  // ─── Command Quality Score ────────────────────────────────────────
+  const getCommandQuality = () => {
+    if (!alertsHistory || alertsHistory.length === 0)
+      return { label: "Good", color: "#10b981", icon: "🟢", percent: 100 };
+
+    const unresolvedCount = alertsHistory.filter(
+      (a) =>
+        a.status?.toLowerCase() === "pending"    ||
+        a.status?.toLowerCase() === "unresolved" ||
+        a.status?.toLowerCase() === "open"
+    ).length;
+
+    if (unresolvedCount === 0)
+      return { label: "Good",   color: "#10b981", icon: "🟢", percent: 100 };
+    if (unresolvedCount <= 3)
+      return { label: "Medium", color: "#f59e0b", icon: "🟡", percent: 55  };
+    return   { label: "Bad",    color: "#ef4444", icon: "🔴", percent: 15  };
   };
+
+  const quality = getCommandQuality();
+
+  const unresolvedAlerts = alertsHistory.filter(
+    (a) =>
+      a.status?.toLowerCase() === "pending"    ||
+      a.status?.toLowerCase() === "unresolved" ||
+      a.status?.toLowerCase() === "open"
+  ).length;
+
+  // ─── Storage helpers ──────────────────────────────────────────────
+  const getStorageKey = () =>
+    `lastCheckedTime_lot_${selectedCommand?.lotId}`;
 
   const getLastCheckedTimestamp = () => {
     if (!selectedCommand?.lotId) return null;
@@ -118,21 +169,14 @@ function TransporterDashboard() {
   const saveLastCheckedTimestamp = (timestamp) => {
     if (!selectedCommand?.lotId) return;
     localStorage.setItem(getStorageKey(), timestamp.toString());
-    console.log(
-      `💾 Saved last checked timestamp for lot ${selectedCommand.lotId}:`,
-      new Date(timestamp).toLocaleString()
-    );
   };
 
   const clearLastCheckedTimestamp = () => {
     if (!selectedCommand?.lotId) return;
     localStorage.removeItem(getStorageKey());
-    console.log(
-      `🗑️ Cleared timestamp for lot ${selectedCommand.lotId} (new lot detected)`
-    );
   };
 
-  // Get userId from token
+  // ─── Decode token → userId ────────────────────────────────────────
   useEffect(() => {
     const token = localStorage.getItem("token");
     if (token) {
@@ -141,250 +185,183 @@ function TransporterDashboard() {
     }
   }, []);
 
-  // Filter commands for this user
+  // ─── Filter commands for this transporter ─────────────────────────
   useEffect(() => {
     if (userId) {
-      const filtered = allCommands.filter((cmd) => cmd.transporterId === userId);
+      const filtered = allCommands.filter(
+        (cmd) => cmd.transporterId === userId
+      );
       setUserCommands(filtered);
       setSelectedCommand(filtered[0] || null);
     }
   }, [userId, allCommands]);
 
-  // ============= WHEN LOT CHANGES: Reset tracking =============
+  // ─── Reset on command/lot change ──────────────────────────────────
   useEffect(() => {
-    console.log("🔄 Lot changed to:", selectedCommand?.lotId);
     clearLastCheckedTimestamp();
-    alertCooldownRef.current = {};
+    alertCooldownRef.current  = {};
+    inFlightAlertsRef.current = new Set(); // ✅ reset in-flight set
     setSensorData([]);
   }, [selectedCommand?.lotId]);
 
-  // ============= LOAD GLOBAL SEUIL =============
+  // ─── Fetch global seuil ───────────────────────────────────────────
   useEffect(() => {
     const fetchSeuil = async () => {
       if (!selectedCommand?.lotproducts) return;
       try {
         const data = await getGlobalSeuilByLot(selectedCommand.lotproducts);
         setGlobalSeuil(data.global || {});
-        console.log("📊 Global seuil loaded for new lot");
-      } catch (err) {
-        console.error("❌ Error loading seuil:", err);
+      } catch {
         setGlobalSeuil({});
       }
     };
     fetchSeuil();
   }, [selectedCommand?.lotproducts]);
 
-  // ============= LOAD ALERTS FROM DB =============
+  // ─── Load alerts ──────────────────────────────────────────────────
   const loadAlertsFromDB = async () => {
     if (!selectedCommand?.lotId) return;
     try {
-      console.log(
-        `📋 Refreshing alerts for lot ${selectedCommand.lotId}...`
-      );
-      const res = await getAlertsByLot(selectedCommand.lotId);
+      const res    = await getAlertsByLot(selectedCommand.lotId);
       const alerts = res.data || [];
       alerts.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
       setAlertsHistory(alerts);
-      console.log(`✅ Loaded ${alerts.length} alerts for this lot`);
+      updateAnomalyFromAlerts(selectedCommand._id, alerts);
     } catch (err) {
       console.error("❌ Error loading alerts:", err);
       setAlertsHistory([]);
     }
   };
 
-  // Load alerts on mount and refresh every 15 seconds
   useEffect(() => {
     loadAlertsFromDB();
     const interval = setInterval(loadAlertsFromDB, 15000);
     return () => clearInterval(interval);
   }, [selectedCommand?.lotId]);
 
-  // ============= CREATE NEW ALERT =============
+  // ─── Create alert — RACE CONDITION FIXED ─────────────────────────
   const createNewAlert = async (type, value, threshold) => {
-    if (!selectedCommand.lotId) {
-      console.error("❌ No lot ID");
+    if (!selectedCommand?.lotId) return;
+
+    const alertTypeKey = `${selectedCommand.lotId}-${type}`;
+    const now          = Date.now();
+
+    // ✅ Guard 1: already in-flight
+    if (inFlightAlertsRef.current.has(alertTypeKey)) {
+      console.log(`⏳ [${type}] Already in-flight, skipping...`);
       return;
     }
 
-    const alertTypeKey = `${selectedCommand.lotId}-${type}`;
-    const now = Date.now();
-
-    if (alertCooldownRef.current[alertTypeKey]) {
-      const timeSince = now - alertCooldownRef.current[alertTypeKey];
-      if (timeSince < 30000) {
-        console.log(
-          `⏱️ Alert ${type} on cooldown (${Math.round(
-            timeSince / 1000
-          )}s ago)`
-        );
-        return;
-      }
+    // ✅ Guard 2: within 30s cooldown
+    if (
+      alertCooldownRef.current[alertTypeKey] &&
+      now - alertCooldownRef.current[alertTypeKey] < 30000
+    ) {
+      console.log(`⏱️ [${type}] Cooldown active, skipping...`);
+      return;
     }
 
+    // ✅ Lock BEFORE the async call
+    inFlightAlertsRef.current.add(alertTypeKey);
+    alertCooldownRef.current[alertTypeKey] = now;
+
     try {
-      const payload = {
-        lot: selectedCommand.lotId,
-        type: type,
-        value: value,
-        threshold: threshold,
-      };
-
-      console.log(
-        `🚨 THRESHOLD EXCEEDED for lot ${selectedCommand.lotId}! Creating alert:`,
-        payload
-      );
-
-      await createAlert(payload);
-
-      alertCooldownRef.current[alertTypeKey] = now;
+      console.log(`🚨 Creating alert: ${type} value=${value} threshold=${threshold}`);
+      await createAlert({
+        lot:       selectedCommand.lotId,
+        type,
+        value,
+        threshold,
+      });
 
       await loadAlertsFromDB();
-
       setSuccessMessage(`✅ Alert: ${type}`);
       setTimeout(() => setSuccessMessage(null), 3000);
     } catch (err) {
       console.error("❌ Error creating alert:", err);
+      // ✅ Reset cooldown on failure so next cycle can retry
+      alertCooldownRef.current[alertTypeKey] = null;
       setError(`Alert failed: ${err.message}`);
       setTimeout(() => setError(null), 5000);
+    } finally {
+      // ✅ Always release in-flight lock
+      inFlightAlertsRef.current.delete(alertTypeKey);
     }
   };
 
-  // ============= CHECK THRESHOLDS (Only for NEW data) =============
+  // ─── Check thresholds — FIXED ─────────────────────────────────────
   const checkThresholds = async (latestData) => {
-    if (!latestData || !globalSeuil || Object.keys(globalSeuil).length === 0) {
-      console.log("⏭️ Missing data or seuils, skipping threshold check");
-      return;
-    }
+    if (getStatus(selectedCommand?._id) === "delivered") return;
+    if (
+      !latestData ||
+      !globalSeuil ||
+      Object.keys(globalSeuil).length === 0
+    ) return;
 
-    const dataTimestamp = new Date(latestData.createdAt).getTime();
+    const dataTimestamp   = new Date(latestData.createdAt).getTime();
     const lastCheckedTime = getLastCheckedTimestamp();
 
-    console.log(
-      `📊 Lot ${selectedCommand.lotId} - Data timestamp: ${new Date(
-        dataTimestamp
-      ).toLocaleString()}`
-    );
-    console.log(
-      `📌 Lot ${selectedCommand.lotId} - Last checked: ${
-        lastCheckedTime
-          ? new Date(lastCheckedTime).toLocaleString()
-          : "NONE (first time)"
-      }`
-    );
-
     if (!lastCheckedTime) {
-      console.log(
-        `✅ First data for this lot, will check thresholds from now on`
-      );
       saveLastCheckedTimestamp(dataTimestamp);
       return;
     }
 
-    if (lastCheckedTime === dataTimestamp) {
-      console.log("⏭️ Already checked this exact timestamp, skipping");
-      return;
-    }
+    // ✅ Skip same or older data
+    if (dataTimestamp <= lastCheckedTime) return;
 
-    if (dataTimestamp <= lastCheckedTime) {
-      console.log(
-        `⏭️ Data is old (same or older than last checked), skipping`
-      );
-      return;
-    }
-
-    console.log("✅ This is NEW data for this lot, checking thresholds...");
-
-    const temp = Number(latestData.value?.temperature);
-    const hum = Number(latestData.value?.humidity);
+    const temp  = Number(latestData.value?.temperature);
+    const hum   = Number(latestData.value?.humidity);
     const light = Number(latestData.value?.light);
 
-    console.log("📊 Sensor values:", { temp, hum, light });
+    console.log(`🔍 Thresholds — temp:${temp} hum:${hum} light:${light}`);
 
-    // Temperature checks
-    if (
-      globalSeuil.TempHigh &&
-      !isNaN(temp) &&
-      temp > globalSeuil.TempHigh
-    ) {
-      console.warn(
-        `🌡️ TEMP_HIGH: ${temp} > ${globalSeuil.TempHigh}`
-      );
+    // ✅ Sequential awaits — no parallel race conditions
+    // ✅ else if — cannot be both HIGH and LOW at same time
+
+    // Temperature
+    if (globalSeuil.TempHigh && !isNaN(temp) && temp > globalSeuil.TempHigh) {
       await createNewAlert("TEMP_HIGH", temp, globalSeuil.TempHigh);
-    }
-
-    if (
-      globalSeuil.TempLow &&
-      !isNaN(temp) &&
-      temp < globalSeuil.TempLow
-    ) {
-      console.warn(
-        `🌡️ TEMP_LOW: ${temp} < ${globalSeuil.TempLow}`
-      );
+    } else if (globalSeuil.TempLow && !isNaN(temp) && temp < globalSeuil.TempLow) {
       await createNewAlert("TEMP_LOW", temp, globalSeuil.TempLow);
     }
 
-    // Humidity checks
-    if (
-      globalSeuil.HumHigh &&
-      !isNaN(hum) &&
-      hum > globalSeuil.HumHigh
-    ) {
-      console.warn(`💧 HUM_HIGH: ${hum} > ${globalSeuil.HumHigh}`);
+    // Humidity
+    if (globalSeuil.HumHigh && !isNaN(hum) && hum > globalSeuil.HumHigh) {
       await createNewAlert("HUM_HIGH", hum, globalSeuil.HumHigh);
-    }
-
-    if (globalSeuil.HumLow && !isNaN(hum) && hum < globalSeuil.HumLow) {
-      console.warn(`💧 HUM_LOW: ${hum} < ${globalSeuil.HumLow}`);
+    } else if (globalSeuil.HumLow && !isNaN(hum) && hum < globalSeuil.HumLow) {
       await createNewAlert("HUM_LOW", hum, globalSeuil.HumLow);
     }
 
-    // Light checks
-    if (
-      globalSeuil.LightHigh &&
-      !isNaN(light) &&
-      light > globalSeuil.LightHigh
-    ) {
-      console.warn(
-        `💡 LIGHT_HIGH: ${light} > ${globalSeuil.LightHigh}`
-      );
+    // Light
+    if (globalSeuil.LightHigh && !isNaN(light) && light > globalSeuil.LightHigh) {
       await createNewAlert("LIGHT_HIGH", light, globalSeuil.LightHigh);
-    }
-
-    if (
-      globalSeuil.LightLow &&
-      !isNaN(light) &&
-      light < globalSeuil.LightLow
-    ) {
-      console.warn(`💡 LIGHT_LOW: ${light} < ${globalSeuil.LightLow}`);
+    } else if (globalSeuil.LightLow && !isNaN(light) && light < globalSeuil.LightLow) {
       await createNewAlert("LIGHT_LOW", light, globalSeuil.LightLow);
     }
 
+    // ✅ Save AFTER all checks complete
     saveLastCheckedTimestamp(dataTimestamp);
-    console.log("✅ Timestamp saved to localStorage");
   };
 
-  // Fetch sensor data + setup socket
+  // ─── Sensor data polling ──────────────────────────────────────────
   useEffect(() => {
     if (!selectedCommand) return;
 
-    const token = localStorage.getItem("token");
-
-    const fetchInitialData = async () => {
+    const fetchSensorData = async () => {
       try {
         setLoading(true);
-        const res = await getSensorData(selectedCommand.lotId, token);
+        const res  = await getSensorData(selectedCommand.lotId);
         const data = Array.isArray(res.data) ? res.data : [];
         const filtered = data.filter(
           (d) =>
             d.value?.gps &&
-            !isNaN(d.value.gps.lat) &&
-            !isNaN(d.value.gps.lng)
+            !isNaN(parseFloat(d.value.gps.lat)) &&
+            !isNaN(parseFloat(d.value.gps.lng))
         );
         setSensorData(filtered);
-
         if (filtered.length > 0) {
-          const latestData = filtered[filtered.length - 1];
-          await checkThresholds(latestData);
+          updateStatusFromSensorData(selectedCommand._id, filtered);
+          await checkThresholds(filtered[filtered.length - 1]);
         }
       } catch {
         setSensorData([]);
@@ -392,41 +369,24 @@ function TransporterDashboard() {
         setLoading(false);
       }
     };
-    fetchInitialData();
 
-    const sock = io("http://localhost:5000", {
-      auth: { token },
-      transports: ["websocket"],
-    });
-    setSocket(sock);
-    sock.emit("joinRoom", selectedCommand.transporterId);
+    fetchSensorData();
+    const interval = setInterval(fetchSensorData, 5000);
+    return () => clearInterval(interval);
+  }, [selectedCommand?.lotId, globalSeuil]); // ✅ re-run when seuil loads
 
-    sock.on("sensorUpdate", async (newData) => {
-      if (newData.lotId === selectedCommand?.lotId && newData.value?.gps) {
-        setSensorData((prev) => [...prev, newData]);
-        await checkThresholds(newData);
-      }
-    });
-
-    sock.on("chatMessage", (msg) => {
-      setChatMessages((prev) => [...prev, msg]);
-    });
-
-    return () => sock.disconnect();
-  }, [selectedCommand]);
-
-  // Fetch users
+  // ─── Fetch users ──────────────────────────────────────────────────
   useEffect(() => {
     const fetchUsers = async () => {
       try {
         const res = await getUsers();
-        setUsers(res.data);
+        setUsers(res.data || []);
       } catch {}
     };
     fetchUsers();
   }, []);
 
-  // Fetch lot products for selected command
+  // ─── Fetch products ───────────────────────────────────────────────
   useEffect(() => {
     if (!selectedCommand?.lotproducts) return;
     const fetchProducts = async () => {
@@ -434,11 +394,14 @@ function TransporterDashboard() {
       setProductsList(list);
     };
     fetchProducts();
-  }, [selectedCommand]);
+  }, [selectedCommand?.lotproducts]);
 
-  const currentUser = users.find((u) => u._id === selectedCommand?.transporterId);
+  // ─── Derived UI data ──────────────────────────────────────────────
+  const currentUser = users.find(
+    (u) => u._id === selectedCommand?.transporterId
+  );
+  const commandsWithStatus = getCommandsWithStatus(userCommands);
 
-  // Map positions
   const positions = sensorData.map((d) => [
     Number(d.value.gps.lat),
     Number(d.value.gps.lng),
@@ -446,116 +409,47 @@ function TransporterDashboard() {
   const currentPosition =
     positions.length > 0 ? positions[positions.length - 1] : defaultPosition;
 
-  // Charts
-  const labels = sensorData.map((d) =>
-    new Date(d.createdAt).toLocaleTimeString()
-  );
+  const labels      = sensorData.map((d) => new Date(d.createdAt).toLocaleTimeString());
   const temperature = sensorData.map((d) => Number(d.value?.temperature) || 0);
-  const humidity = sensorData.map((d) => Number(d.value?.humidity) || 0);
-  const light = sensorData.map((d) => Number(d.value?.light) || 0);
+  const humidity    = sensorData.map((d) => Number(d.value?.humidity)    || 0);
+  const light       = sensorData.map((d) => Number(d.value?.light)       || 0);
 
-  const tempData = {
+  const makeDataset = (data, color) => ({
     labels,
-    datasets: [
-      {
-        data: temperature,
-        borderColor: "#ef4444",
-        borderWidth: 2,
-        tension: 0.1,
-        pointRadius: 0,
-        pointHoverRadius: 5,
-        fill: false,
-      },
-    ],
-  };
-  const humidityData = {
-    labels,
-    datasets: [
-      {
-        data: humidity,
-        borderColor: "#3b82f6",
-        borderWidth: 2,
-        tension: 0.1,
-        pointRadius: 0,
-        pointHoverRadius: 5,
-        fill: false,
-      },
-    ],
-  };
-  const lightData = {
-    labels,
-    datasets: [
-      {
-        data: light,
-        borderColor: "#10b981",
-        borderWidth: 2,
-        tension: 0.1,
-        pointRadius: 0,
-        pointHoverRadius: 5,
-        fill: false,
-      },
-    ],
-  };
+    datasets: [{
+      data,
+      borderColor:      color,
+      borderWidth:      2,
+      tension:          0.1,
+      pointRadius:      0,
+      pointHoverRadius: 5,
+      fill:             false,
+    }],
+  });
 
   const chartOptions = {
-    responsive: true,
+    responsive:          true,
     maintainAspectRatio: true,
-    plugins: {
-      legend: { display: false },
-      tooltip: {
-        backgroundColor: "rgba(0, 0, 0, 0.8)",
-        padding: 10,
-        titleFont: { size: 13, weight: "bold" },
-        bodyFont: { size: 12 },
-        cornerRadius: 4,
-      },
-    },
+    plugins: { legend: { display: false } },
     scales: {
-      y: {
-        beginAtZero: true,
-        grid: {
-          color: "rgba(0, 0, 0, 0.05)",
-          drawBorder: false,
-        },
-        ticks: {
-          font: { size: 11 },
-          color: "#666",
-        },
-      },
-      x: {
-        grid: {
-          display: false,
-          drawBorder: false,
-        },
-        ticks: {
-          font: { size: 10 },
-          color: "#666",
-          maxRotation: 45,
-          minRotation: 0,
-        },
-      },
+      y: { beginAtZero: true },
+      x: { grid: { display: false } },
     },
   };
 
-  // Send chat
-  const handleSendMessage = (e) => {
-    e.preventDefault();
-    const input = e.target.elements.message;
-    if (input.value.trim() && socket) {
-      socket.emit("chatMessage", {
-        roomId: selectedCommand.transporterId,
-        message: input.value,
-      });
-      input.value = "";
-    }
-  };
-
+  // ─── Render ───────────────────────────────────────────────────────
   return (
     <div className="dashboard">
-      {/* LEFT PANEL */}
+
+      {/* ══════════ LEFT PANEL — command list ═══════════════════════ */}
       <div className="command-list">
         <h2>My Orders</h2>
-        {userCommands.map((cmd) => (
+
+        {userCommands.length === 0 && (
+          <p className="no-data">No orders assigned to you.</p>
+        )}
+
+        {commandsWithStatus.map((cmd) => (
           <div
             key={cmd._id}
             className={`command-item ${
@@ -564,18 +458,25 @@ function TransporterDashboard() {
             onClick={() => {
               setSelectedCommand(cmd);
               setSensorData([]);
-              setChatMessages([]);
             }}
           >
             <h3>Order {cmd.lotId}</h3>
             <p>Pharmacy: {cmd.pharmacy}</p>
-            <span className={`status ${cmd.status}`}>{cmd.status}</span>
+            <StatusBadge status={cmd.status} />
+            {cmd.hasAnomaly && <AnomalyWarning />}
           </div>
         ))}
+
+        {/* ✅ Logout at bottom of left panel */}
+        <div className="sidebar-bottom">
+          <LogoutButton />
+        </div>
       </div>
 
-      {/* CENTER */}
+      {/* ══════════ CENTER — details + map + sensors + alerts ═══════ */}
       <div className="command-details">
+
+        {/* Map */}
         <MapContainer
           center={currentPosition}
           zoom={12}
@@ -584,15 +485,20 @@ function TransporterDashboard() {
           <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
           {positions.length > 0 && (
             <Marker position={currentPosition} icon={PinIcon}>
-              <Popup>Position actuelle</Popup>
+              <Popup>Current Position</Popup>
             </Marker>
           )}
-          {positions.length > 1 && <Polyline positions={positions} color="blue" />}
+          {positions.length > 1 && (
+            <Polyline positions={positions} color="blue" />
+          )}
           <RecenterMap lat={currentPosition[0]} lng={currentPosition[1]} />
         </MapContainer>
 
-        {selectedCommand && (
+        {/* Details */}
+        {selectedCommand ? (
           <div className="lots-container">
+
+            {/* Banners */}
             {successMessage && (
               <div className="success-banner">
                 <span>{successMessage}</span>
@@ -604,7 +510,6 @@ function TransporterDashboard() {
                 </button>
               </div>
             )}
-
             {error && (
               <div className="error-banner">
                 <span>{error}</span>
@@ -614,59 +519,158 @@ function TransporterDashboard() {
               </div>
             )}
 
-            <h3>Order {selectedCommand.lotId}</h3>
-            <p>
-              <strong>Pharmacy:</strong> {selectedCommand.pharmacy}
-            </p>
-            <p>
-              <strong>Transporter:</strong> {currentUser?.name}
-            </p>
-            <p>
-              <strong>Vehicle:</strong> {selectedCommand.vehicle}
-            </p>
-            <p>
-              <strong>Number of orders:</strong> {selectedCommand.orders}
-            </p>
+            {/* Order header */}
+            <div style={{
+              display:      "flex",
+              alignItems:   "flex-start",
+              gap:          "12px",
+              marginBottom: "12px",
+              flexWrap:     "wrap",
+            }}>
+              <h3 style={{ margin: 0 }}>Order {selectedCommand.lotId}</h3>
+              <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
+                <StatusBadge status={currentLiveStatus} />
+                {hasAnomaly && <AnomalyWarning />}
+              </div>
+            </div>
 
+            <p><strong>Pharmacy:</strong>    {selectedCommand.pharmacy}</p>
+            <p><strong>Transporter:</strong> {currentUser?.name || "—"}</p>
+            <p><strong>Vehicle:</strong>     {selectedCommand.vehicle}</p>
+            <p><strong>Route:</strong>       {selectedCommand.route}</p>
+            <p><strong>Orders:</strong>      {selectedCommand.orders}</p>
+
+            {/* ── Command Quality ── ADDED HERE ─────────────────── */}
+            <div className="quality-section">
+              <h3>📊 Command Quality</h3>
+              <div className="quality-card">
+
+                {/* Circle */}
+                <div className="quality-circle-wrapper">
+                  <svg viewBox="0 0 100 100" className="quality-svg">
+                    <circle
+                      cx="50" cy="50" r="40"
+                      fill="none"
+                      stroke="#e2e8f0"
+                      strokeWidth="10"
+                    />
+                    <circle
+                      cx="50" cy="50" r="40"
+                      fill="none"
+                      stroke={quality.color}
+                      strokeWidth="10"
+                      strokeDasharray={`${(quality.percent / 100) * 251.2} 251.2`}
+                      strokeLinecap="round"
+                      transform="rotate(-90 50 50)"
+                      style={{ transition: "stroke-dasharray 0.6s ease" }}
+                    />
+                  </svg>
+                  <div className="quality-circle-label">
+                    <span className="quality-icon">{quality.icon}</span>
+                    <span
+                      className="quality-percent"
+                      style={{ color: quality.color }}
+                    >
+                      {quality.percent}%
+                    </span>
+                  </div>
+                </div>
+
+                {/* Details */}
+                <div className="quality-details">
+                  <p
+                    className="quality-status"
+                    style={{ color: quality.color }}
+                  >
+                    {quality.label} Quality
+                  </p>
+                  <p className="quality-sub">
+                    {unresolvedAlerts} unresolved alert(s) out of{" "}
+                    {alertsHistory.length} total
+                  </p>
+
+                  {/* Progress bar */}
+                  <div className="quality-bar-track">
+                    <div
+                      className="quality-bar-fill"
+                      style={{
+                        width:      `${quality.percent}%`,
+                        background: quality.color,
+                        transition: "width 0.6s ease",
+                      }}
+                    />
+                  </div>
+
+                  {/* Legend */}
+                  <div className="quality-legend">
+                    <span className="legend-item">🟢 Good (0 alerts)</span>
+                    <span className="legend-item">🟡 Medium (1–3)</span>
+                    <span className="legend-item">🔴 Bad (4+)</span>
+                  </div>
+                </div>
+
+              </div>
+            </div>
+            {/* ── End Command Quality ───────────────────────────── */}
+
+            {/* Products */}
             <div>
               <strong>Products:</strong>
-              <ul>
-                {productsList.map((p) => (
-                  <li key={p.productId}>
-                    {p.name} (Qty: {p.quantity})
-                  </li>
-                ))}
-              </ul>
+              {productsList.length === 0 ? (
+                <p className="no-data">No products found.</p>
+              ) : (
+                <ul>
+                  {productsList.map((p) => (
+                    <li key={p.productId}>
+                      {p.name} (Qty: {p.quantity})
+                    </li>
+                  ))}
+                </ul>
+              )}
             </div>
 
+            {/* Sensor charts */}
             <h4>Environmental Monitoring</h4>
-            <div className="charts-cards">
-              <div className="sensor-card">
-                <h5>🌡 Temperature</h5>
-                <Line data={tempData} options={chartOptions} />
-                <div className="live-value">
-                  <strong>{temperature.slice(-1)[0] || 0}°C</strong>
+            {loading && sensorData.length === 0 ? (
+              <p className="no-data">⏳ Loading sensor data...</p>
+            ) : sensorData.length === 0 ? (
+              <p className="no-data">⏳ Waiting for sensor data...</p>
+            ) : (
+              <div className="charts-cards">
+                <div className="sensor-card">
+                  <h5>🌡 Temperature</h5>
+                  <Line data={makeDataset(temperature, "#ef4444")} options={chartOptions} />
+                  <div className="live-value">
+                    <strong>{temperature[temperature.length - 1] || 0}°C</strong>
+                  </div>
+                </div>
+                <div className="sensor-card">
+                  <h5>💧 Humidity</h5>
+                  <Line data={makeDataset(humidity, "#3b82f6")} options={chartOptions} />
+                  <div className="live-value">
+                    <strong>{humidity[humidity.length - 1] || 0}%</strong>
+                  </div>
+                </div>
+                <div className="sensor-card">
+                  <h5>💡 Light</h5>
+                  <Line data={makeDataset(light, "#10b981")} options={chartOptions} />
+                  <div className="live-value">
+                    <strong>{light[light.length - 1] || 0} lux</strong>
+                  </div>
                 </div>
               </div>
-              <div className="sensor-card">
-                <h5>💧 Humidity</h5>
-                <Line data={humidityData} options={chartOptions} />
-                <div className="live-value">
-                  <strong>{humidity.slice(-1)[0] || 0}%</strong>
-                </div>
-              </div>
-              <div className="sensor-card">
-                <h5>💡 Light</h5>
-                <Line data={lightData} options={chartOptions} />
-                <div className="live-value">
-                  <strong>{light.slice(-1)[0] || 0} lux</strong>
-                </div>
-              </div>
-            </div>
+            )}
 
+            {/* Alerts */}
             <div className="alerts-section">
-              <div className="alerts-header">
-                <h3>🚨 Alerts ({alertsHistory.length})</h3>
+              <div
+                className="alerts-header"
+                style={{ display: "flex", alignItems: "center", gap: "12px", flexWrap: "wrap" }}
+              >
+                <h3 style={{ margin: 0 }}>
+                  🚨 Alerts ({alertsHistory.length})
+                </h3>
+                {hasAnomaly && <AnomalyWarning />}
               </div>
 
               {alertsHistory.length === 0 ? (
@@ -677,16 +681,12 @@ function TransporterDashboard() {
                     <div
                       key={alert._id}
                       className={`alert-card ${
-                        alert.type.includes("HIGH")
-                          ? "alert-high"
-                          : "alert-low"
+                        alert.type.includes("HIGH") ? "alert-high" : "alert-low"
                       }`}
                     >
                       <div className="alert-header">
                         <span className="alert-type">🚨 {alert.type}</span>
-                        <span
-                          className={`alert-status ${alert.status.toLowerCase()}`}
-                        >
+                        <span className={`alert-status ${alert.status.toLowerCase()}`}>
                           {alert.status}
                         </span>
                       </div>
@@ -709,24 +709,17 @@ function TransporterDashboard() {
               )}
             </div>
           </div>
+        ) : (
+          <div className="lots-container">
+            <p className="no-data">
+              📭 No orders found for your account.
+            </p>
+          </div>
         )}
       </div>
 
-      {/* RIGHT CHAT */}
-      <div className="chat-panel">
-        <h2>Chat Admin</h2>
-        <div className="chat-messages">
-          {chatMessages.map((msg, idx) => (
-            <div key={idx} className={`chat-message ${msg.sender}`}>
-              {msg.sender}: {msg.message}
-            </div>
-          ))}
-        </div>
-        <form onSubmit={handleSendMessage}>
-          <input name="message" placeholder="Écrire..." />
-          <button type="submit">Envoyer</button>
-        </form>
-      </div>
+      {/* ══════════ RIGHT — Chat ══════════════════════════════════════ */}
+      <ChatPanel transporterId={selectedCommand?.transporterId} />
     </div>
   );
 }

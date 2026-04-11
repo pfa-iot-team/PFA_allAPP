@@ -1,149 +1,496 @@
-/* Root colors */
+/* ============================================================
+   REGISTER PAGE - Enhanced Pharmaceutical Design
+   ============================================================ */
+
 :root {
-  --bg: #e0f0ff;           /* light blue background */
-  --card: #ffffff;          /* white card */
-  --text: #0a1f3b;          /* dark blue text */
+  --bg: #e0f0ff;
+  --card: #ffffff;
+  --text: #0a1f3b;
   --muted: #5a6b8c;
-  --border: rgba(10, 31, 59, 0.2);
-  --primary: #0077cc;       /* pharma blue */
+  --border: rgba(10, 31, 59, 0.12);
+  --primary: #0077cc;
+  --primary-dark: #005fa3;
+  --primary-light: #e8f4ff;
   --primary-text: #ffffff;
-  --input-bg: #f3f8ff;
-  --radius: 12px;
+  --input-bg: #f5faff;
+  --radius: 16px;
+  --radius-sm: 10px;
+  --shadow: 0 20px 60px rgba(0, 119, 204, 0.15);
+  --shadow-hover: 0 28px 70px rgba(0, 119, 204, 0.25);
+  --transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
-/* Dark mode support */
-.dark {
-  --bg: #0a1f3b;
-  --card: #142f4c;
-  --text: #e0f0ff;
-  --muted: #a0b8d8;
-  --border: rgba(255, 255, 255, 0.1);
-  --primary: #00aaff;
-  --primary-text: #ffffff;
-  --input-bg: #1c2f4d;
-}
-
+/* ── Page ─────────────────────────────────────────────────────── */
 .register-page {
   min-height: 100vh;
   display: flex;
+  flex-direction: column;
   justify-content: center;
   align-items: center;
-  background: linear-gradient(135deg, #0077cc, #00aaff);
-  font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+  gap: 20px;
+  padding: 24px 20px;
+  background:
+    radial-gradient(ellipse at 15% 15%, #004f99 0%, transparent 50%),
+    radial-gradient(ellipse at 85% 85%, #00b4d8 0%, transparent 50%),
+    linear-gradient(135deg, #0077cc 0%, #00aaff 50%, #0050a0 100%);
+  font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont,
+    'Helvetica Neue', sans-serif;
   color: var(--text);
   position: relative;
   overflow: hidden;
 }
 
-/* Floating shapes for fun effect */
+/* ── Blobs ────────────────────────────────────────────────────── */
 .register-page::before,
 .register-page::after {
   content: "";
   position: absolute;
   border-radius: 50%;
-  background: rgba(255, 255, 255, 0.05);
-  width: 250px;
-  height: 250px;
-  top: -50px;
-  left: -50px;
-  animation: float 6s ease-in-out infinite alternate;
   z-index: 0;
+  animation: floatBlob 9s ease-in-out infinite alternate;
 }
+
+.register-page::before {
+  width: 380px;
+  height: 380px;
+  top: -90px;
+  left: -70px;
+  background: rgba(255, 255, 255, 0.06);
+}
+
 .register-page::after {
-  width: 180px;
-  height: 180px;
-  bottom: -50px;
-  right: -30px;
-  animation-duration: 8s;
+  width: 260px;
+  height: 260px;
+  bottom: -60px;
+  right: -50px;
+  background: rgba(255, 255, 255, 0.04);
+  animation-duration: 11s;
+  animation-delay: -4s;
 }
 
-@keyframes float {
-  0% { transform: translateY(0) translateX(0); }
-  100% { transform: translateY(20px) translateX(10px); }
+@keyframes floatBlob {
+  0%   { transform: translate(0, 0) scale(1); }
+  50%  { transform: translate(18px, 22px) scale(1.05); }
+  100% { transform: translate(-12px, 8px) scale(0.96); }
 }
 
-/* Card */
+/* ── Brand ────────────────────────────────────────────────────── */
+.register-brand {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.register-brand-icon {
+  width: 60px;
+  height: 60px;
+  background: rgba(255, 255, 255, 0.15);
+  backdrop-filter: blur(12px);
+  border-radius: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 28px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+}
+
+.register-brand-name {
+  font-size: 20px;
+  font-weight: 700;
+  color: #ffffff;
+  letter-spacing: 0.5px;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+}
+
+.register-brand-tagline {
+  font-size: 12.5px;
+  color: rgba(255, 255, 255, 0.72);
+  letter-spacing: 0.3px;
+}
+
+/* ── Card ─────────────────────────────────────────────────────── */
 .register-card {
   position: relative;
   z-index: 1;
   width: 100%;
-  max-width: 400px;
-  background: var(--card);
-  padding: 30px 24px;
+  max-width: 480px;
+  background: rgba(255, 255, 255, 0.98);
+  padding: 36px 36px 28px;
   border-radius: var(--radius);
-  border: 1px solid var(--border);
-  box-shadow: 0 12px 25px rgba(0,0,0,0.12);
-  transition: transform 0.3s ease, box-shadow 0.3s ease;
+  border: 1px solid rgba(255, 255, 255, 0.6);
+  box-shadow: var(--shadow);
+  backdrop-filter: blur(20px);
+  transition: var(--transition);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
 }
 
 .register-card:hover {
-  transform: translateY(-3px);
-  box-shadow: 0 15px 30px rgba(0,0,0,0.2);
+  transform: translateY(-4px);
+  box-shadow: var(--shadow-hover);
+}
+
+/* ── Card header ──────────────────────────────────────────────── */
+.register-card-header {
+  text-align: center;
 }
 
 .register-card h2 {
-  margin-bottom: 24px;
+  margin: 0 0 6px;
   font-size: 24px;
-  font-weight: 600;
-  text-align: center;
-  color: var(--primary);
+  font-weight: 700;
+  color: var(--text);
+  letter-spacing: -0.3px;
 }
 
+.register-card-subtitle {
+  font-size: 13.5px;
+  color: var(--muted);
+  margin: 0;
+  line-height: 1.5;
+}
+
+/* ── Alert banners ────────────────────────────────────────────── */
+.register-alert {
+  padding: 11px 14px;
+  border-radius: var(--radius-sm);
+  font-size: 13px;
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  animation: slideDown 0.3s ease;
+}
+
+@keyframes slideDown {
+  from { opacity: 0; transform: translateY(-8px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+.register-alert.error {
+  background: #fef2f2;
+  color: #b91c1c;
+  border: 1px solid #fecaca;
+}
+
+.register-alert.success {
+  background: #f0fdf4;
+  color: #166534;
+  border: 1px solid #bbf7d0;
+}
+
+/* ── Form ─────────────────────────────────────────────────────── */
 .register-form {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 14px;
 }
 
-.register-input {
-  padding: 12px 14px;
-  border-radius: 10px;
-  border: 1px solid var(--border);
-  background: var(--input-bg);
+/* ── Two-column row ───────────────────────────────────────────── */
+.register-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+/* ── Input wrapper ────────────────────────────────────────────── */
+.register-input-wrapper {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.register-input-label {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text);
+  letter-spacing: 0.2px;
+}
+
+/* ── Input group ──────────────────────────────────────────────── */
+.register-input-group {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.register-input-icon {
+  position: absolute;
+  left: 13px;
   font-size: 15px;
+  pointer-events: none;
+  opacity: 0.55;
+  transition: opacity 0.2s;
+  z-index: 1;
+}
+
+.register-input-group:focus-within .register-input-icon {
+  opacity: 1;
+}
+
+/* ── Input ────────────────────────────────────────────────────── */
+.register-input {
+  width: 100%;
+  padding: 12px 40px 12px 40px;
+  border-radius: var(--radius-sm);
+  border: 1.5px solid var(--border);
+  background: var(--input-bg);
+  font-size: 13.5px;
   outline: none;
-  transition: border 0.3s, box-shadow 0.3s;
+  transition: var(--transition);
+  color: var(--text);
+  box-sizing: border-box;
+  font-family: inherit;
+}
+
+.register-input::placeholder {
+  color: var(--muted);
+  font-size: 13px;
 }
 
 .register-input:focus {
   border-color: var(--primary);
-  box-shadow: 0 0 8px rgba(0, 119, 204, 0.3);
+  background: #ffffff;
+  box-shadow:
+    0 0 0 3px rgba(0, 119, 204, 0.1),
+    0 2px 6px rgba(0, 119, 204, 0.08);
 }
 
-.register-button {
-  padding: 12px;
-  border-radius: 10px;
+.register-input:hover:not(:focus) {
+  border-color: rgba(0, 119, 204, 0.3);
+}
+
+.register-input:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* Select */
+.register-input.select {
+  appearance: none;
+  -webkit-appearance: none;
+  cursor: pointer;
+  padding-right: 36px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%235a6b8c' d='M6 8L1 3h10z'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 14px center;
+}
+
+/* ── Password toggle ──────────────────────────────────────────── */
+.register-toggle {
+  position: absolute;
+  right: 10px;
+  background: none;
   border: none;
-  background: var(--primary);
-  color: var(--primary-text);
-  font-size: 16px;
+  cursor: pointer;
+  font-size: 15px;
+  opacity: 0.5;
+  padding: 4px;
+  border-radius: 6px;
+  transition: opacity 0.2s, background 0.2s;
+  line-height: 1;
+  z-index: 1;
+}
+
+.register-toggle:hover {
+  opacity: 1;
+  background: rgba(0, 119, 204, 0.08);
+}
+
+/* ── Password strength ────────────────────────────────────────── */
+.password-strength {
+  margin-top: 4px;
+}
+
+.password-strength-bar {
+  height: 3px;
+  border-radius: 3px;
+  background: #e2e8f0;
+  overflow: hidden;
+}
+
+.password-strength-fill {
+  height: 100%;
+  border-radius: 3px;
+  transition: width 0.4s ease, background 0.4s ease;
+}
+
+.password-strength-fill.weak   { width: 33%;  background: #ef4444; }
+.password-strength-fill.medium { width: 66%;  background: #f59e0b; }
+.password-strength-fill.strong { width: 100%; background: #10b981; }
+
+.password-strength-label {
+  font-size: 11px;
+  margin-top: 3px;
+  font-weight: 500;
+  display: block;
+}
+
+.password-strength-label.weak   { color: #ef4444; }
+.password-strength-label.medium { color: #f59e0b; }
+.password-strength-label.strong { color: #10b981; }
+
+/* ── Field hints ──────────────────────────────────────────────── */
+.register-field-hint {
+  font-size: 11.5px;
+  font-weight: 500;
+}
+
+.register-field-hint.match    { color: #10b981; }
+.register-field-hint.no-match { color: #ef4444; }
+
+/* ── Submit button ────────────────────────────────────────────── */
+.register-button {
+  margin-top: 4px;
+  padding: 13px 20px;
+  border-radius: var(--radius-sm);
+  border: none;
+  background: linear-gradient(135deg, #0077cc, #00aaff);
+  color: #ffffff;
+  font-size: 15px;
   font-weight: 600;
   cursor: pointer;
-  transition: transform 0.2s ease, box-shadow 0.2s ease;
+  transition: var(--transition);
+  letter-spacing: 0.3px;
+  position: relative;
+  overflow: hidden;
+  box-shadow: 0 4px 14px rgba(0, 119, 204, 0.35);
+  font-family: inherit;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
 }
 
-.register-button:hover {
+.register-button::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(135deg, rgba(255,255,255,0.12), transparent);
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+
+.register-button:hover:not(:disabled) {
   transform: translateY(-2px);
-  box-shadow: 0 6px 15px rgba(0, 119, 204, 0.4);
-  background: #005fa3; /* darker blue on hover */
+  box-shadow: 0 8px 22px rgba(0, 119, 204, 0.45);
+  background: linear-gradient(135deg, #005fa3, #0099ee);
 }
 
-/* Footer / links */
+.register-button:hover:not(:disabled)::after { opacity: 1; }
+
+.register-button:active:not(:disabled) {
+  transform: translateY(0);
+  box-shadow: 0 3px 10px rgba(0, 119, 204, 0.3);
+}
+
+.register-button:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+  transform: none;
+}
+
+/* ── Button spinner ───────────────────────────────────────────── */
+.register-btn-spinner {
+  width: 16px;
+  height: 16px;
+  border: 2px solid rgba(255, 255, 255, 0.4);
+  border-top-color: #fff;
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
+  flex-shrink: 0;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+/* ── Footer ───────────────────────────────────────────────────── */
 .register-footer {
-  margin-top: 16px;
   text-align: center;
-  font-size: 14px;
+  font-size: 13.5px;
   color: var(--muted);
+  margin-top: 4px;
 }
 
 .register-link {
   color: var(--primary);
-  font-weight: 500;
+  font-weight: 600;
   cursor: pointer;
   text-decoration: none;
-  transition: text-decoration 0.2s;
+  transition: color 0.2s ease;
+  position: relative;
 }
 
-.register-link:hover {
-  text-decoration: underline;
+.register-link::after {
+  content: "";
+  position: absolute;
+  bottom: -1px;
+  left: 0;
+  width: 0;
+  height: 1.5px;
+  background: var(--primary);
+  transition: width 0.25s ease;
+}
+
+.register-link:hover { color: var(--primary-dark); }
+.register-link:hover::after { width: 100%; }
+
+/* ── Bottom blockchain tag ────────────────────────────────────── */
+.register-bottom-tag {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  max-width: 480px;
+  color: rgba(255, 255, 255, 0.65);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.6px;
+}
+
+.register-bottom-tag::before,
+.register-bottom-tag::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: rgba(255, 255, 255, 0.2);
+}
+
+/* ── Responsive ───────────────────────────────────────────────── */
+@media (max-width: 480px) {
+  .register-card {
+    padding: 28px 20px 24px;
+    border-radius: 14px;
+    gap: 12px;
+  }
+
+  .register-card h2 { font-size: 21px; }
+
+  /* Stack password row on mobile */
+  .register-row {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+
+  .register-brand-icon {
+    width: 52px;
+    height: 52px;
+    font-size: 24px;
+  }
+
+  .register-brand-name { font-size: 18px; }
+
+  .register-page {
+    padding: 16px;
+    gap: 16px;
+  }
 }

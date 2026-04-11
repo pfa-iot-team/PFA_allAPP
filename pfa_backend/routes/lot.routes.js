@@ -17,5 +17,5 @@ router.post("/",authMiddleware,createLotValidation,validate,createLot);
 router.get('/', authMiddleware,getLots);
 router.get('/:id', authMiddleware,getLot);
 router.put('/;id', authMiddleware,updateLotValidation,validate,updateLotController);
-router.get('/:id', authMiddleware,deleteLotController);
+router.delete('/:id', authMiddleware,deleteLotController);
 export default router;

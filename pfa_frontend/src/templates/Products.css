@@ -471,3 +471,79 @@
     font-size: 20px;
   }
 }
+/* ── Delivery Summary Cards ───────────────────────────────────────── */
+.delivery-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.summary-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  background: white;
+  border-radius: 12px;
+  padding: 16px 18px;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.07);
+  border-top: 4px solid #667eea;
+}
+
+.summary-total   { border-top-color: #667eea; }
+.summary-success { border-top-color: #10b981; }
+.summary-resolved{ border-top-color: #3b82f6; }
+.summary-anomaly { border-top-color: #f59e0b; }
+
+.summary-icon { font-size: 2rem; line-height: 1; }
+
+.summary-card div {
+  display: flex;
+  flex-direction: column;
+}
+
+.summary-value {
+  font-size: 1.8rem;
+  font-weight: 800;
+  color: #2d3748;
+  line-height: 1;
+}
+
+.summary-label {
+  font-size: 0.75rem;
+  color: #718096;
+  margin-top: 4px;
+}
+
+/* ── Status Badges ────────────────────────────────────────────────── */
+.status-badge {
+  padding: 5px 10px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  display: inline-block;
+}
+
+.status-success  { background: #d1fae5; color: #065f46; }
+.status-resolved { background: #dbeafe; color: #1e40af; }
+.status-anomaly  { background: #fef3c7; color: #92400e; }
+
+/* ── Alert Breakdown ──────────────────────────────────────────────── */
+.alert-breakdown {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.alert-count {
+  padding: 2px 8px;
+  border-radius: 10px;
+  font-size: 11px;
+  font-weight: 600;
+  display: inline-block;
+}
+
+.alert-count.open     { background: #fef3c7; color: #92400e; }
+.alert-count.resolved { background: #d1fae5; color: #065f46; }
+.no-alerts-label      { color: #a0aec0; font-size: 12px; }
