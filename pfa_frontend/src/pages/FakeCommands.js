@@ -9,6 +9,7 @@ export const PHARMACY_LOCATIONS = {
   "CMD-005": { lat: 36.8321, lng: 10.2101, name: "Fendri Pharmacy" }, 
   "CMD-006": { lat: 36.8320, lng: 10.2100, name: "Pharmacy Gremda" }, 
   "CMD-007": { lat: 34.7328498, lng: 10.7561219, name: "Drira Pharmacy" },
+  "CMD-008": { lat: 34.7328498, lng: 10.7561219, name: "Drira Pharmacy" },
 };
 
 // Distance threshold in meters to consider "arrived"
@@ -104,6 +105,20 @@ const mockCommands = [
     _id: "CMD-007",
     lotId: "7",
     lotproducts: "69d7f0a1934f525a3dbb8490",
+    pharmacy: "Drira Pharmacy",
+    status: "pending",         // already delivered
+    from: "Central Pharmacy",
+    to: "Drira Pharmacy",
+    vehicle: "Medical Van - DEF-569",
+    route: "Central Pharmacy → Drira Pharmacy",
+    transporterId: "69d7ef1a5a694d72c8803d79",
+    pharmacyId: "69d7f0315a694d72c8803d86",
+    orders: 1
+  },
+  {
+    _id: "CMD-008",
+    lotId: "8",
+    lotproducts: "69dfaf94c6a479972a0b284d",
     pharmacy: "Drira Pharmacy",
     status: "pending",         // already delivered
     from: "Central Pharmacy",

@@ -67,7 +67,7 @@ const start = async () => {
         lotId: "ESP32_002", // ⚠️ STRING (important)
         value: {
           temperature: 6.5,
-          humidity: 45,
+          humidity: 10,
           light: 300,
           gps: { lat: 34.7328498, lng: 10.7561219},
         },
