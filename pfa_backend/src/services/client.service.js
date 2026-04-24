@@ -8,7 +8,7 @@ import "../config/db.js";
 import Seuil from "../models/Seuil.js";
 import blockchainService from "./blockchain.service.js";
 
-const MQTT_BROKER = "mqtt://10.12.192.134:1883";
+const MQTT_BROKER = "mqtt://10.17.158.134:1883";
 const TOPIC = "pfa/sensor1";
 
 const client = mqtt.connect(MQTT_BROKER);
